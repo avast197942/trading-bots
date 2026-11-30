@@ -1,0 +1,32 @@
+# Gizli bilgiler ve ortam
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+**/wallet*
+!**/*.md
+
+# Calisma verisi
+**/state/
+**/logs/
+**/*.log
+**/*.bak
+**/*.bak-*
+**/tmp_grafik/
+**/data/chat_id
+**/crontab
+**/scheduler.py
+**/scheduler.log
+
+# Python / araçlar
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+.idea/
+.vscode/

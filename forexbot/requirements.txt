@@ -1,0 +1,5 @@
+# Cekirdek kod yalnizca Python standart kutuphanesini kullanir (Python 3.11+).
+# Asagidakiler istege baglidir:
+tzdata>=2024.1      # Windows'ta Europe/Istanbul saat dilimi icin
+truststore>=0.9     # Windows sertifika deposu ile TLS (masa_net.py)
+certifi>=2024.2.2   # truststore yoksa yedek sertifika deposu
