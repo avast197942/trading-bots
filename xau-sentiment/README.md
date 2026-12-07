@@ -1,4 +1,4 @@
-# XAUUSD / EURUSD retail pozisyonlanma raporu
+# XAUUSD / EURUSD / NAS100 retail pozisyonlanma raporu
 
 Kağıt işlem / araştırma amaçlıdır, **yatırım tavsiyesi değildir**.
 
@@ -26,3 +26,13 @@ python3 trading_report.py --manual manual_input.json --chart xauusd_zones.png --
 ```
 
 İş akışı: `.github/workflows/xau-sentiment.yml`. Secret adları seviye botuyla aynıdır.
+
+## NAS100
+
+Raporun sonunda NAS100 bölümü vardır: genel oran (`forexbot/sentiment_nas.py`, 12 saatten eskiyse «eski» uyarısı + FXSSI canlı ortalama), kontrarian yorum, VIX uyarısı. Titan FX için ücretsiz NAS100 verisi yoktur (API yalnızca USDJPY/EURUSD/XAUUSD), bu yüzden yalnızca not düşülür. OANDA fiyatı ücretsiz kaynaklarda olmadığından fiyat CME NQ vadelisinden gelir.
+
+OANDA Position Book zonları yalnızca varsa gösterilir ve grafik (`nas100_zones.png`) yalnızca o zaman üretilir. Öncelik: `manual_input.json` > `NAS100.oanda_position_book` → yerel `state/oanda_zones.json` (SS botu yazar; Actions bu dosyayı görmez) → `sentiment_nas.py` zonları (doluysa).
+
+### SS (ekran görüntüsü) ile zon güncelleme (kullanıcının bilgisayarındaki SS botu)
+
+OANDA Position Book ekran görüntüsünü başlığa **oanda** yazarak gönderin. Bot görüntüyü ücretsiz Gemini ile okur, zonları `state/oanda_zones.json` dosyasına zaman damgasıyla kaydeder; sonraki XAUUSD/NAS100 SS blokları bu zonları kullanır. Okuma başarısızsa normal analiz çalışır. Elle: `python forexbot/sentiment_zonlar.py set NAS100 --fiyat 26850 --short 26800-26900:30 --long 26600-26650:40` ve `show`.

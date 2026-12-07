@@ -67,16 +67,39 @@ def _tsi(ts):
         return ts or ""
 
 
+def vix_satiri():
+    """VIX + eşik uyarısı (CBOE canlı, olmazsa sentiment_xau.py kayıtlı değeri)."""
+    th = SX.VIX_CURRENT["thresholds"]; hi, lo = th["high_warning"], th["low_trend"]
+    try:
+        v, d = _vix()
+        kaynak = f"CBOE {d}"
+    except Exception:
+        v, d = SX.VIX_CURRENT["value"], SX.VIX_CURRENT["date"]
+        kaynak = f"kayıtlı {d}"
+    yorum = f"YÜKSEK (>{hi}): pozisyon küçült" if v > hi else f"DÜŞÜK (<{lo}): trend takibi güçlenir" if v < lo else "ORTA: normal risk"
+    return f"VIX {v:.2f} ({kaynak}) → {yorum}. Eşik: >{hi} küçült | <{lo} trend takibi | arası orta."
+
+
 def format_xau_sentiment_block():
     """Telegram için kısa Türkçe blok; hata olursa '' döner (SS asla bozulmaz)."""
     try:
         if SX is None:
             return ""
         L = ["", "📈 XAUUSD Sentiment (OANDA + Titan FX)"]
-        oz = SX.OANDA_POSITION_ZONES
-        sh = ", ".join(f"{z['range']} (%{z['pct']})" for z in oz["short_zones"])
-        lg = ", ".join(f"{z['range']} (%{z['pct']})" for z in oz["long_zones"])
-        L += [f"OANDA seviyeleri ({oz['timestamp_tsi'][:16].replace('T', ' ')} TSİ):", f"  SHORT: {sh}", f"  LONG: {lg}"]
+        ov = None
+        try:
+            import sentiment_zonlar as Z   # SS'den okunan/elle girilen OANDA zonları (varsa) sabit veriden önce
+            ov = Z.load("XAUUSD")
+        except Exception:
+            pass
+        if ov:
+            s1, s2 = Z.fmt_zones(ov)
+            L += [f"OANDA seviyeleri ({str(ov.get('zaman', ''))[:16].replace('T', ' ')} TSİ, {ov.get('kaynak', 'SS')}):", s1, s2]
+        else:
+            oz = SX.OANDA_POSITION_ZONES
+            sh = ", ".join(f"{z['range']} (%{z['pct']})" for z in oz["short_zones"])
+            lg = ", ".join(f"{z['range']} (%{z['pct']})" for z in oz["long_zones"])
+            L += [f"OANDA seviyeleri ({oz['timestamp_tsi'][:16].replace('T', ' ')} TSİ):", f"  SHORT: {sh}", f"  LONG: {lg}"]
         t = None
         try:
             t = _titan()
@@ -92,15 +115,7 @@ def format_xau_sentiment_block():
         ag = SX.AGGREGATE_LONG_SHORT
         L.append(f"Genel oran ({ag['source'].split(' ')[0]}): %{ag['average']['long']} Long / %{ag['average']['short']} Short "
                  f"(OANDA {ag['brokers'][0]['long']}/{ag['brokers'][0]['short']})")
-        th = SX.VIX_CURRENT["thresholds"]; hi, lo = th["high_warning"], th["low_trend"]
-        try:
-            v, d = _vix()
-            kaynak = f"CBOE {d}"
-        except Exception:
-            v, d = SX.VIX_CURRENT["value"], SX.VIX_CURRENT["date"]
-            kaynak = f"kayıtlı {d}"
-        yorum = f"YÜKSEK (>{hi}): pozisyon küçült" if v > hi else f"DÜŞÜK (<{lo}): trend takibi güçlenir" if v < lo else "ORTA: normal risk"
-        L.append(f"VIX {v:.2f} ({kaynak}) → {yorum}. Eşik: >{hi} küçült | <{lo} trend takibi | arası orta.")
+        L.append(vix_satiri())
         L.append("Perakende verisi tek başına sinyal değildir; yatırım tavsiyesi değildir.")
         return "\n".join(L)
     except Exception:

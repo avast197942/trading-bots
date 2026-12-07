@@ -26,6 +26,14 @@ try:
     import sentiment_xau as SX  # forexbot/sentiment_xau.py (VIX esikleri + OANDA/Titan/aggregate)
 except Exception:
     SX = None
+try:
+    import sentiment_nas as SN  # forexbot/sentiment_nas.py (NAS100 aggregate + OANDA zon placeholder)
+except Exception:
+    SN = None
+try:
+    import sentiment_zonlar as ZN  # SS'den okunan / elle girilen OANDA zonlari (yerel state dosyasi)
+except Exception:
+    ZN = None
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
 IST = ZoneInfo("Europe/Istanbul")
@@ -53,7 +61,7 @@ def safe(name, fn, *a, **k):
 
 # ---------------- veri kaynaklari ----------------
 def tv_quotes():
-    body = json.dumps({"symbols": {"tickers": ["OANDA:XAUUSD", "OANDA:EURUSD", "TVC:VIX", "TVC:DXY"]},
+    body = json.dumps({"symbols": {"tickers": ["OANDA:XAUUSD", "OANDA:EURUSD", "CME_MINI:NQ1!", "TVC:VIX", "TVC:DXY"]},
                        "columns": ["close", "high", "low", "change"]}).encode()
     j = json.loads(http("https://scanner.tradingview.com/global/scan", body, {"Content-Type": "application/json"}))
     out = {}
@@ -186,7 +194,7 @@ BROKER_NAMES = {"ftroanda": "OANDA", "dukscopy": "Dukascopy", "instfor": "InstaF
 
 
 def fmt(p, sym):
-    return f"{p:.2f}" if sym == "XAUUSD" else f"{p:.5f}"
+    return f"{p:.2f}" if sym in ("XAUUSD", "NAS100") else f"{p:.5f}"
 
 
 def bins(rows, ref, w):
@@ -262,7 +270,7 @@ def oanda_manual_section(m, sym, price):
             read.append(f"{lo:g}-{hi:g} bandinda hem long (%{pl:g}) hem short (%{ps:g}) yogun = cok tarafli kritik bolge; "
                         f"geri cekilmede sert tepki / kirilirsa long stop likiditesi (sell-stop) tetiklenir.")
     allc = sh + lg
-    if ref and allc and all((c["lo"] + c["hi"]) / 2 < ref for c in allc):
+    if ref and allc and all(c["hi"] <= ref for c in allc):
         far = ref - max(c["hi"] for c in allc)
         read.append(f"Tum yogun kumeler fiyatin altinda (en yakin ust sinir {max(c['hi'] for c in allc):g}, ~{far:.0f} puan asagida): "
                     f"short'lar karda -> kar alma (alim) akisi/destek adayi; long'lar karda -> stoplari kumelerin hemen altinda beklenir (asagi likidite hedefi).")
@@ -360,6 +368,75 @@ def aggregate_lines(sym, fx, manual_agg):
             f"  Firmalar (Long/Short): {s}"], avg
 
 
+def resolve_nas_book(manual):
+    """NAS100 OANDA zonlari: manual_input.json > SS/elle state dosyasi > sentiment_nas.py (doluysa). Yoksa None."""
+    m = (manual.get("NAS100") or {}).get("oanda_position_book")
+    if m and (m.get("short") or m.get("long")):
+        return m
+    if ZN is not None:
+        d = ZN.load("NAS100")
+        if d:
+            return {"kaynak": f"OANDA Position Book ({d.get('kaynak', 'SS')})", "zaman": d.get("zaman", ""), "fiyat": d.get("fiyat"),
+                    "short": d.get("short", []), "long": d.get("long", [])}
+    if SN is not None:
+        oz = SN.OANDA_POSITION_ZONES
+        def conv(zs):
+            out = []
+            for z in zs or []:
+                try:
+                    lo, hi = [float(x) for x in str(z["range"]).split("-")]
+                    out.append({"lo": lo, "hi": hi, "pct": z["pct"]})
+                except Exception:
+                    pass
+            return out
+        sh, lg = conv(oz.get("short_zones")), conv(oz.get("long_zones"))
+        if sh or lg:
+            return {"kaynak": oz.get("source", "sentiment_nas.py"), "zaman": oz.get("timestamp") or "", "fiyat": oz.get("last_price"),
+                    "short": sh, "long": lg}
+    return None
+
+
+def nas_section(manual, q, fx, vl):
+    """NAS100 bolumu (XAUUSD formati degismez). Titan icin ucretsiz NAS100 verisi yok -> modul notu."""
+    sym = "NAS100"
+    m = manual.get(sym) or {}
+    v = q.get("CME_MINI:NQ1!")
+    p = v["close"] if v else None
+    out = [f"=== {sym} ===",
+           f"Fiyat (CME NQ vadeli, TradingView; OANDA NAS100 ucretsiz kaynakta yok): {fmt(p, sym) if p else 'alinamadi'}" + (f" ({v['chg_pct']:+.2f}%)" if v else "")]
+    book = resolve_nas_book(manual)
+    read = []
+    if book:
+        l, r, _ = oanda_manual_section(book, sym, p)
+        out += l
+        read += r
+    else:
+        out.append("OANDA Position Book: seviye verisi henuz yok (placeholder). OANDA book ekran goruntusunu SS botuna 'oanda' notuyla gonderin"
+                   " ya da manual_input.json > NAS100 > oanda_position_book alanini doldurun.")
+    if SN is not None:
+        out.append("Titan FX: NAS100 icin ucretsiz canli veri yok (arac yalnizca USDJPY/EURUSD/XAUUSD); " + SN.TITAN_FX_NOTE.get("url", ""))
+    if read:
+        out.append("🎯 Stop / likidite okumasi:")
+        out += [f"  - {x}" for x in read]
+    ag = m.get("aggregate")
+    if not ag and SN is not None:
+        a = SN.AGGREGATE_LONG_SHORT
+        ag = {"kaynak": a["source"] + " (sentiment_nas.py)", "zaman": a["updated_utc"], "avg_long": a["average"]["long"],
+              "brokers": {b["name"]: b["long"] for b in a["brokers"]}}
+    avg = None
+    if ag:
+        avg = ag["avg_long"]
+        br = ", ".join(f"{k} {x:.0f}/{100 - x:.0f}" for k, x in sorted(ag.get("brokers", {}).items(), key=lambda kv: -kv[1]))
+        out.append(f"Genel oran ({ag.get('kaynak', '')} | {pretty_ts(ag.get('zaman', ''))}{age_note(ag.get('zaman', ''))}): Ortalama %{avg:g} Long / %{100 - avg:g} Short")
+        if br:
+            out.append(f"  Firmalar (Long/Short): {br}")
+        out.append(f"  Kontrarian: {contrarian(avg)}.")
+    if fx and "NAS100" in fx.get("pairs", {}):
+        out.append(f"  FXSSI canli ortalama (yedek karsilastirma): %{float(fx['pairs']['NAS100']['average']):.0f} Long")
+    out += ["", vl, ""]
+    return out, book
+
+
 def build_report(manual):
     now = datetime.now(IST)
     q = safe("TradingView scanner (OANDA fiyat, VIX, DXY)", tv_quotes) or {}
@@ -428,6 +505,11 @@ def build_report(manual):
         out.append("")
         out.append(vl)
         out.append("")
+    try:
+        nl, _ = nas_section(manual, q, fx, vl)
+        out += nl
+    except Exception as e:  # NAS100 bolumu rapora engel olmasin
+        SRC_STATUS["NAS100 bolumu"] = f"HATA ({type(e).__name__})"
     out.append("⚠️ Bu rapor yatirim tavsiyesi degildir; retail oranlari tek basina sinyal degildir. Kaynaklar ucretsizdir, gecikmeli/eski olabilir.")
     bad = {k: v for k, v in SRC_STATUS.items() if v != "OK"}
     out.append("Kaynak durumu: " + ("tum otomatik kaynaklar OK" if not bad else "; ".join(f"{k}: {v}" for k, v in bad.items())))
@@ -435,10 +517,13 @@ def build_report(manual):
 
 
 def tr_comma(x, nd=2):
-    return f"{float(x):.{nd}f}".replace(".", ",")
+    x = float(x)
+    if x == int(x) and abs(x) >= 1000 and abs(x) != 0 and nd == 2 and x % 1 == 0 and x > 10000:
+        return f"{int(x)}"  # NAS100 gibi 5 haneli tam sayilarda ',00' yazma
+    return f"{x:.{nd}f}".replace(".", ",")
 
 
-def plot_xauusd_zones(book, masa, out_path, ymin=3650, ymax=3870):
+def plot_xauusd_zones(book, masa, out_path, ymin=3650, ymax=3870, title="XAUUSD — long/short yoğunlaşma (OANDA pozisyonları, GC=F ölçeği)", tick=50):
     """OANDA long/short yoğunlaşma grafiği (kullanıcı referans standardı)."""
     import matplotlib
     matplotlib.use("Agg")
@@ -454,7 +539,7 @@ def plot_xauusd_zones(book, masa, out_path, ymin=3650, ymax=3870):
     ax.set_facecolor("white")
     ax.set_xlim(0, 1)
     ax.set_ylim(ymin, ymax)
-    ax.yaxis.set_major_locator(MultipleLocator(50))
+    ax.yaxis.set_major_locator(MultipleLocator(tick))
     ax.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
     ax.tick_params(axis="y", labelsize=10, length=4, colors="#222")
     ax.set_xticks([])
@@ -462,7 +547,7 @@ def plot_xauusd_zones(book, masa, out_path, ymin=3650, ymax=3870):
         sp.set_color("#444")
         sp.set_linewidth(0.8)
     ax.set_title(
-        "XAUUSD — long/short yoğunlaşma (OANDA pozisyonları, GC=F ölçeği)",
+        title,
         fontsize=13, fontweight="bold", pad=12, color="#111",
     )
 
@@ -496,7 +581,8 @@ def plot_xauusd_zones(book, masa, out_path, ymin=3650, ymax=3870):
             label = f"{side} {tr_comma(lo)}–{tr_comma(hi)} (%{pct:g})"
             ax.text(
                 tx, (lo + hi) / 2, label, ha=ha, va="center", color=tc,
-                fontsize=9.5 if h >= 12 else 8.5, fontweight="bold", zorder=4, clip_on=False,
+                fontsize=9.5 if h >= 12 else 8.5, fontweight="bold", zorder=7, clip_on=False,
+                bbox=dict(boxstyle="square,pad=0.1", facecolor=fc, edgecolor="none", alpha=0.85),
             )
 
     draw_zones(book.get("long"), "LONG")
@@ -525,6 +611,21 @@ def plot_xauusd_zones(book, masa, out_path, ymin=3650, ymax=3870):
     fig.savefig(out_path, dpi=160, facecolor="white")
     plt.close(fig)
     return out_path
+
+
+def plot_nas_zones(book, out_path):
+    """NAS100 OANDA zon grafigi (yalnizca zon varsa). Olcek zonlara ve fiyata gore otomatik."""
+    pts = [z[k] for side in ("short", "long") for z in book.get(side, []) for k in ("lo", "hi")]
+    if book.get("fiyat"):
+        pts.append(float(book["fiyat"]))
+    lo, hi = min(pts), max(pts)
+    pad = max((hi - lo) * 0.12, 10)
+    span = (hi - lo) + 2 * pad
+    tick = next(t for t in (10, 20, 25, 50, 100, 200, 250, 500, 1000) if span / t <= 10)
+    ymin = (lo - pad) // tick * tick
+    ymax = -(-(hi + pad) // tick) * tick
+    return plot_xauusd_zones(book, None, out_path, ymin=ymin, ymax=ymax, tick=tick,
+                             title="NAS100 — long/short yoğunlaşma (OANDA pozisyonları)")
 
 
 def load_telegram_env():
@@ -584,6 +685,7 @@ def _tg_multipart(tok, method, fields, files):
 
 
 def send_telegram(text, photo=None):
+    photos = [photo] if isinstance(photo, str) else list(photo or [])
     """Grafik (sendPhoto) + metin raporu (sendMessage). Token/chat ortamdan veya telegram.env'den."""
     load_telegram_env()
     tok = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
@@ -593,14 +695,15 @@ def send_telegram(text, photo=None):
             "TELEGRAM_BOT_TOKEN ve TELEGRAM_CHAT_ID (veya FOREXBOT_KANAL_ID) gerekli. "
             "Depoda bot token yok; değerleri ortama verin. Gönderim yapılmadı."
         )
-    if photo and os.path.isfile(photo):
-        data = Path(photo).read_bytes()
-        cap = "XAUUSD — long/short yoğunlaşma (OANDA pozisyonları)"
-        _tg_multipart(
-            tok, "sendPhoto",
-            {"chat_id": chat, "caption": cap},
-            {"photo": (os.path.basename(photo), data, "image/png")},
-        )
+    for ph in photos:
+        if ph and os.path.isfile(ph):
+            data = Path(ph).read_bytes()
+            cap = ("NAS100" if "nas" in os.path.basename(ph).lower() else "XAUUSD") + " — long/short yoğunlaşma (OANDA pozisyonları)"
+            _tg_multipart(
+                tok, "sendPhoto",
+                {"chat_id": chat, "caption": cap},
+                {"photo": (os.path.basename(ph), data, "image/png")},
+            )
     for i in range(0, len(text), 4000):
         payload = urllib.parse.urlencode({
             "chat_id": chat,
@@ -631,8 +734,17 @@ def main():
     if book:
         chart = plot_xauusd_zones(book, masa, a.chart)
         print(f"\nGrafik kaydedildi: {chart}")
+    charts = [chart] if chart else []
+    nb = resolve_nas_book(manual)
+    if nb:  # NAS100 grafigi yalnizca zon varsa
+        try:
+            nc = plot_nas_zones(nb, str(Path(a.chart).with_name("nas100_zones.png")))
+            charts.append(nc)
+            print(f"Grafik kaydedildi: {nc}")
+        except Exception as e:
+            print(f"NAS100 grafigi uretilemedi: {type(e).__name__}")
     if a.send:
-        send_telegram(rep, photo=chart)
+        send_telegram(rep, photo=charts)
 
 
 

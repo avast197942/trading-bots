@@ -56,5 +56,8 @@
         "label": "Masa havuzu LONG"
       }
     }
+  },
+  "NAS100": {
+    "_not": "OANDA Position Book zonlarini doldurmak icin 'oanda_position_book' ekleyin: {\"kaynak\":\"OANDA Position Book (SS)\",\"zaman\":\"GG.AA.YYYY SS:DD TSİ\",\"fiyat\":26850.5,\"short\":[{\"lo\":26800,\"hi\":26900,\"pct\":30}],\"long\":[{\"lo\":26600,\"hi\":26650,\"pct\":40}]}. Doluysa SS/modul zonlarindan once bu kullanilir; bos birakirsaniz rapor 'henuz yok' der."
   }
 }
