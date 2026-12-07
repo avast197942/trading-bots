@@ -1,0 +1,60 @@
+{
+  "_aciklama": "Otomatik cekilemeyen veriler icin elle giris. Bos birakilan bolumler modul/otomatik kaynaklara duser. masa_havuzu bantlari grafikte kullanilir ve buradan degistirilebilir.",
+  "XAUUSD": {
+    "oanda_position_book": {
+      "kaynak": "OANDA Position Book (kullanici ekrani)",
+      "zaman": "07.12.2026 02:45 TSI",
+      "fiyat": 3827.5,
+      "short": [
+        {
+          "lo": 3688.09,
+          "hi": 3720.09,
+          "pct": 41
+        },
+        {
+          "lo": 3738.09,
+          "hi": 3758.09,
+          "pct": 26
+        }
+      ],
+      "long": [
+        {
+          "lo": 3726.09,
+          "hi": 3732.09,
+          "pct": 9
+        },
+        {
+          "lo": 3738.09,
+          "hi": 3758.09,
+          "pct": 40
+        }
+      ]
+    },
+    "aggregate": {
+      "kaynak": "tradersentiments.com (kullanici verisi)",
+      "zaman": "06.12.2026 23:56 UTC",
+      "avg_long": 65,
+      "brokers": {
+        "OANDA": 78,
+        "Dukascopy": 72,
+        "InstaForex": 70,
+        "XM": 66,
+        "FX Blue": 61,
+        "AMarkets": 56,
+        "MyFxBook": 53
+      }
+    },
+    "masa_havuzu": {
+      "short": {
+        "lo": 3838,
+        "hi": 3855,
+        "label": "Masa havuzu SHORT"
+      },
+      "long": {
+        "lo": 3655,
+        "hi": 3690,
+        "label": "Masa havuzu LONG"
+      }
+    }
+  }
+}

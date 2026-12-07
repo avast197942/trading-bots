@@ -1,0 +1,7 @@
+telegram.env
+.env
+report.txt
+sample_report.txt
+xauusd_zones.png
+__pycache__/
+*.pyc

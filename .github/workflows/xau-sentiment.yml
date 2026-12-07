@@ -1,0 +1,32 @@
+name: XAUUSD sentiment raporu
+
+# UTC 22,02,06,10,14,18 = TSİ 01,05,09,13,17,21 (günlük mum açılışı 01:00 TSİ)
+on:
+  schedule:
+    - cron: "0 22,2,6,10,14,18 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: xau-sentiment
+    steps:
+      - name: Deposu al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt
+
+      - name: Raporu hazırla ve Telegram'a gönder
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python trading_report.py --manual manual_input.json --chart xauusd_zones.png --out report.txt --send
