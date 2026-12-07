@@ -349,6 +349,48 @@ def fxssi_oanda_fallback(book, sym):
     return lines
 
 
+
+# 88forexbrokers/FXSSI yedek (modülde AGGREGATE_FXSSI yoksa, canlı da alınamazsa; 07.12.2026)
+FXSSI_YEDEK = {
+    "XAUUSD": {"avg_long": 62.5, "kaynak": "88forexbrokers/FXSSI", "zaman": "07.12.2026"},
+    "NAS100": {"avg_long": 63.3, "kaynak": "88forexbrokers/FXSSI", "zaman": "07.12.2026"},
+}
+
+
+def _module_fxssi(sym):
+    """sentiment_xau/nas içinde AGGREGATE_FXSSI varsa onu kullan."""
+    mod = SX if sym == "XAUUSD" else (SN if sym == "NAS100" else None)
+    a = getattr(mod, "AGGREGATE_FXSSI", None) if mod is not None else None
+    if not a:
+        return None
+    avg = a.get("average", a).get("long") if isinstance(a.get("average"), dict) else a.get("avg_long") or a.get("long")
+    if avg is None:
+        return None
+    return {"avg_long": float(avg), "kaynak": a.get("source", "88forexbrokers/FXSSI"),
+            "zaman": a.get("updated_utc") or a.get("zaman") or a.get("date") or "07.12.2026"}
+
+
+def fxssi_aggregate_line(sym, fx):
+    """İkinci Genel oran satırı: canlı FXSSI > modül > 88forexbrokers/FXSSI (07.12.2026)."""
+    try:
+        d = (fx or {}).get("pairs", {}).get(sym)
+        if d and d.get("average") is not None:
+            avg = round(float(d["average"]), 1)
+            ft = datetime.fromtimestamp(fx["formed"], timezone.utc).astimezone(IST).strftime("%d.%m.%Y %H:%M TSİ")
+            return f"Genel oran (FXSSI Current Ratio | {ft}): Ortalama %{avg:g} Long / %{100 - avg:g} Short"
+    except Exception:
+        pass
+    try:
+        fb = _module_fxssi(sym) or FXSSI_YEDEK.get(sym)
+        if not fb:
+            return None
+        avg = float(fb["avg_long"])
+        tm = pretty_ts(fb.get("zaman", "")) or fb.get("zaman", "07.12.2026")
+        return f"Genel oran ({fb['kaynak']} | {tm}): Ortalama %{avg:g} Long / %{100 - avg:g} Short"
+    except Exception:
+        return None
+
+
 def aggregate_lines(sym, fx, manual_agg):
     if manual_agg:
         avg = manual_agg["avg_long"]
@@ -430,9 +472,13 @@ def nas_section(manual, q, fx, vl):
         out.append(f"Genel oran ({ag.get('kaynak', '')} | {pretty_ts(ag.get('zaman', ''))}{age_note(ag.get('zaman', ''))}): Ortalama %{avg:g} Long / %{100 - avg:g} Short")
         if br:
             out.append(f"  Firmalar (Long/Short): {br}")
+        try:
+            fl = fxssi_aggregate_line(sym, fx)
+            if fl:
+                out.append(fl)
+        except Exception:
+            pass
         out.append(f"  Kontrarian: {contrarian(avg)}.")
-    if fx and "NAS100" in fx.get("pairs", {}):
-        out.append(f"  FXSSI canli ortalama (yedek karsilastirma): %{float(fx['pairs']['NAS100']['average']):.0f} Long")
     out += ["", vl, ""]
     return out, book
 
@@ -500,6 +546,13 @@ def build_report(manual):
         # 4) genel oran
         al, avg = aggregate_lines(sym, fx, m.get("aggregate"))
         out += al
+        if sym == "XAUUSD":
+            try:
+                fl = fxssi_aggregate_line(sym, fx)
+                if fl:
+                    out.append(fl)
+            except Exception:
+                pass
         if avg is not None:
             out.append(f"  Kontrarian: {contrarian(avg)}.")
         out.append("")

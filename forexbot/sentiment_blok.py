@@ -56,6 +56,11 @@ def format_nas_sentiment_block():
         avg = ag["average"]
         br = ", ".join(f"{b['name']} {b['long']}/{b['short']}" for b in ag["brokers"])
         L.append(f"Genel oran ({ag['source'].split(' ')[0]}{_yas(ag['updated_utc'])}): %{avg['long']} Long / %{avg['short']} Short ({br})")
+        try:
+            if XB is not None:
+                L.append(XB.fxssi_oran_satiri("NAS100"))
+        except Exception:
+            pass
         L.append(f"  Kontrarian: {_kontrarian(avg['long'])}.")
         L.append("Titan FX: NAS100 için ücretsiz canlı veri yok (araç yalnızca USDJPY/EURUSD/XAUUSD); elle: research.titanfx.com/order-position-info")
         if XB is not None:

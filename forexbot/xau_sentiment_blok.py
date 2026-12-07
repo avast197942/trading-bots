@@ -3,7 +3,7 @@ Veri: sentiment_xau.py (OANDA bölgeleri, genel oran, VIX eşikleri) + canlı Ti
 Kullanım: from xau_sentiment_blok import format_xau_sentiment_block, is_xau
 Asla istisna fırlatmaz; hata olursa boş metin döner. Yatırım tavsiyesi değildir."""
 import csv, io, json, urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 try:
     import sentiment_xau as SX
@@ -80,6 +80,45 @@ def vix_satiri():
     return f"VIX {v:.2f} ({kaynak}) → {yorum}. Eşik: >{hi} küçült | <{lo} trend takibi | arası orta."
 
 
+
+FXSSI_YEDEK = {"XAUUSD": 62.5, "NAS100": 63.3}
+IST = timezone(timedelta(hours=3))
+
+
+def fxssi_oran_satiri(sym):
+    """SS ikinci genel oran satırı: canlı FXSSI > modül AGGREGATE_FXSSI > 88forexbrokers/FXSSI 07.12.2026."""
+    try:
+        req = urllib.request.Request(
+            "https://c.fxssi.com/api/current-ratios",
+            headers={**UA, "Referer": "https://fxssi.com/tools/current-ratio"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as r:
+            j = json.loads(r.read().decode("utf-8", "replace"))
+        avg = round(float(j["pairs"][sym]["average"]), 1)
+        tm = datetime.fromtimestamp(j["formed"], timezone.utc).astimezone(IST).strftime("%d.%m.%Y %H:%M TSİ")
+        return f"Genel oran (FXSSI Current Ratio | {tm}): %{avg:g} Long / %{100 - avg:g} Short"
+    except Exception:
+        pass
+    try:
+        mod = SX if sym == "XAUUSD" else None
+        if mod is None:
+            try:
+                import sentiment_nas as _SN
+                mod = _SN if sym == "NAS100" else None
+            except Exception:
+                mod = None
+        a = getattr(mod, "AGGREGATE_FXSSI", None) if mod is not None else None
+        if a:
+            avg = a.get("average", a).get("long") if isinstance(a.get("average"), dict) else a.get("avg_long") or a.get("long")
+            src = a.get("source", "88forexbrokers/FXSSI")
+            tm = a.get("updated_utc") or a.get("zaman") or a.get("date") or "07.12.2026"
+            return f"Genel oran ({src} | {tm}): %{float(avg):g} Long / %{100 - float(avg):g} Short"
+    except Exception:
+        pass
+    avg = FXSSI_YEDEK[sym]
+    return f"Genel oran (88forexbrokers/FXSSI | 07.12.2026): %{avg:g} Long / %{100 - avg:g} Short"
+
+
 def format_xau_sentiment_block():
     """Telegram için kısa Türkçe blok; hata olursa '' döner (SS asla bozulmaz)."""
     try:
@@ -115,6 +154,10 @@ def format_xau_sentiment_block():
         ag = SX.AGGREGATE_LONG_SHORT
         L.append(f"Genel oran ({ag['source'].split(' ')[0]}): %{ag['average']['long']} Long / %{ag['average']['short']} Short "
                  f"(OANDA {ag['brokers'][0]['long']}/{ag['brokers'][0]['short']})")
+        try:
+            L.append(fxssi_oran_satiri("XAUUSD"))
+        except Exception:
+            pass
         L.append(vix_satiri())
         L.append("Perakende verisi tek başına sinyal değildir; yatırım tavsiyesi değildir.")
         return "\n".join(L)
