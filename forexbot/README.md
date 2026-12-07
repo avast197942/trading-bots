@@ -15,6 +15,7 @@ Telegram için kural bazlı piyasa seviyesi ve grafik analizi botu. Parite, emti
 | `akis_islem.py`, `akis_lib.py`, `akis_birlestirici.py` | Para akışı, iğne seviyeleri, işlem planı, takvim ve faiz eki. |
 | `grafik_tf.py` | Seçilen zaman diliminde yapı (BOS/CHoCH), EMA/RSI/MACD/ATR, likidite havuzları. |
 | `masa_lib.py`, `masa_ind.py`, `masa_net.py`, `masa_report.py` | Veri (Yahoo, Hyperliquid, ForexFactory), göstergeler, ağ ve rapor yardımcıları. |
+| `sentiment_xau.py` | XAUUSD retail long/short yoğunlaşma (OANDA/Titan FX fiyat seviyeleri + aggregate %), VIX eşik uyarısı. |
 | `free_llm.py` | Ücretsiz modeller arasında sıralı yedekli yorum üretimi (Gemini, OpenRouter, Groq, yerel LiteLLM). |
 
 Veri kaynakları ücretsizdir. Alınamayan veri uydurulmaz, "alınamadı" yazılır. Saatler Türkiye saatidir (TSİ, Europe/Istanbul).
