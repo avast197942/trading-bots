@@ -21,6 +21,10 @@ try:
     import akis_islem as E
 except Exception:
     E = None
+try:
+    import xau_sentiment_blok as XB   # XAUUSD sentiment eki (yoksa SS aynen çalışır)
+except Exception:
+    XB = None
 
 KANAL = M.env_id("FOREXBOT_KANAL_ID")          # ForexBot (levels2) süper grubu
 SAHIP = (M.env_ids("FOREXBOT_YETKILI_ID") or [0])[0]   # ilk yetkili kullanici
@@ -145,6 +149,11 @@ class Bot(IKT.Bot):
                     except Exception as e:
                         log("akış eki hatası " + type(e).__name__ + " " + str(e)[:120])
                         cevap += "\n\n🌊 Para akışı / temel analiz eki alınamadı (" + type(e).__name__ + ")."
+            if XB and XB.is_xau(tk, sym if tk else None):   # yalnızca XAUUSD: sentiment bloğu (OANDA/Titan/genel oran/VIX)
+                try:
+                    cevap = cevap.rstrip() + "\n" + XB.format_xau_sentiment_block()
+                except Exception as e:
+                    log("XAU sentiment hatası " + type(e).__name__)
             cevap = cevap.replace(K.AD, AD, 1)
             if yorum:
                 cevap = f"Yorumunuz: “{yorum[:200]}”\n" + cevap
