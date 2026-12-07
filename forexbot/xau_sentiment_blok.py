@@ -81,42 +81,26 @@ def vix_satiri():
 
 
 
-FXSSI_YEDEK = {"XAUUSD": 62.5, "NAS100": 63.3}
-IST = timezone(timedelta(hours=3))
 
-
-def fxssi_oran_satiri(sym):
-    """SS ikinci genel oran satırı: canlı FXSSI > modül AGGREGATE_FXSSI > 88forexbrokers/FXSSI 07.12.2026."""
+def genel_oran(sym):
+    """(satır, ortalama long %): canlı FXSSI (ortalama + firmalar); alınamazsa sentiment_xau/nas.py sabiti 'YEDEK - ESKİ' etiketiyle."""
     try:
-        req = urllib.request.Request(
-            "https://c.fxssi.com/api/current-ratios",
-            headers={**UA, "Referer": "https://fxssi.com/tools/current-ratio"},
-        )
-        with urllib.request.urlopen(req, timeout=8) as r:
-            j = json.loads(r.read().decode("utf-8", "replace"))
-        avg = round(float(j["pairs"][sym]["average"]), 1)
-        tm = datetime.fromtimestamp(j["formed"], timezone.utc).astimezone(IST).strftime("%d.%m.%Y %H:%M TSİ")
-        return f"Genel oran (FXSSI Current Ratio | {tm}): %{avg:g} Long / %{100 - avg:g} Short"
+        import sentiment_zonlar as Z
+        o = Z.fxssi_oranlar(sym)
+        if o:
+            t = datetime.fromisoformat(o["zaman"]).astimezone(timezone(timedelta(hours=3)))
+            br = ", ".join(f"{k} {v:.0f}/{100 - v:.0f}" for k, v in sorted(o["brokers"].items(), key=lambda kv: -kv[1])[:3])
+            return (f"Genel oran (FXSSI canlı | {t.strftime('%d.%m.%Y %H:%M')} TSİ): %{o['avg']:.1f} Long / %{100 - o['avg']:.1f} Short"
+                    + (f" ({br})" if br else "")), o["avg"]
     except Exception:
         pass
-    try:
-        mod = SX if sym == "XAUUSD" else None
-        if mod is None:
-            try:
-                import sentiment_nas as _SN
-                mod = _SN if sym == "NAS100" else None
-            except Exception:
-                mod = None
-        a = getattr(mod, "AGGREGATE_FXSSI", None) if mod is not None else None
-        if a:
-            avg = a.get("average", a).get("long") if isinstance(a.get("average"), dict) else a.get("avg_long") or a.get("long")
-            src = a.get("source", "88forexbrokers/FXSSI")
-            tm = a.get("updated_utc") or a.get("zaman") or a.get("date") or "07.12.2026"
-            return f"Genel oran ({src} | {tm}): %{float(avg):g} Long / %{100 - float(avg):g} Short"
-    except Exception:
-        pass
-    avg = FXSSI_YEDEK[sym]
-    return f"Genel oran (88forexbrokers/FXSSI | 07.12.2026): %{avg:g} Long / %{100 - avg:g} Short"
+    if sym == "XAUUSD":
+        ag = SX.AGGREGATE_LONG_SHORT
+    else:
+        import sentiment_nas
+        ag = sentiment_nas.AGGREGATE_LONG_SHORT
+    return (f"Genel oran (YEDEK, canlı alınamadı - ESKİ {ag['updated_utc'][:10]}, {ag['source'].split(' ')[0]}): "
+            f"%{ag['average']['long']} Long / %{ag['average']['short']} Short"), ag["average"]["long"]
 
 
 def format_xau_sentiment_block():
@@ -127,18 +111,18 @@ def format_xau_sentiment_block():
         L = ["", "📈 XAUUSD Sentiment (OANDA + Titan FX)"]
         ov = None
         try:
-            import sentiment_zonlar as Z   # SS'den okunan/elle girilen OANDA zonları (varsa) sabit veriden önce
-            ov = Z.load("XAUUSD")
+            import sentiment_zonlar as Z   # canlı FXSSI OANDA defteri (ya da daha yeni SS kaydı); olmazsa sabit yedek
+            ov = Z.en_iyi_zonlar("XAUUSD")
         except Exception:
             pass
         if ov:
             s1, s2 = Z.fmt_zones(ov)
-            L += [f"OANDA seviyeleri ({str(ov.get('zaman', ''))[:16].replace('T', ' ')} TSİ, {ov.get('kaynak', 'SS')}):", s1, s2]
+            L += [Z.zon_baslik(ov), s1, s2]
         else:
             oz = SX.OANDA_POSITION_ZONES
             sh = ", ".join(f"{z['range']} (%{z['pct']})" for z in oz["short_zones"])
             lg = ", ".join(f"{z['range']} (%{z['pct']})" for z in oz["long_zones"])
-            L += [f"OANDA seviyeleri ({oz['timestamp_tsi'][:16].replace('T', ' ')} TSİ):", f"  SHORT: {sh}", f"  LONG: {lg}"]
+            L += [f"OANDA seviyeleri (YEDEK, canlı alınamadı - ESKİ: {oz['timestamp_tsi'][:16].replace('T', ' ')} TSİ):", f"  SHORT: {sh}", f"  LONG: {lg}"]
         t = None
         try:
             t = _titan()
@@ -151,13 +135,7 @@ def format_xau_sentiment_block():
         alt, ust = _cluster(t["rows"], t["price"], True), _cluster(t["rows"], t["price"], False)
         if alt or ust:
             L.append("  Yoğun kümeler: " + " | ".join(x for x in (f"alt BUY {alt}" if alt else "", f"üst SELL {ust}" if ust else "") if x))
-        ag = SX.AGGREGATE_LONG_SHORT
-        L.append(f"Genel oran ({ag['source'].split(' ')[0]}): %{ag['average']['long']} Long / %{ag['average']['short']} Short "
-                 f"(OANDA {ag['brokers'][0]['long']}/{ag['brokers'][0]['short']})")
-        try:
-            L.append(fxssi_oran_satiri("XAUUSD"))
-        except Exception:
-            pass
+        L.append(genel_oran("XAUUSD")[0])
         L.append(vix_satiri())
         L.append("Perakende verisi tek başına sinyal değildir; yatırım tavsiyesi değildir.")
         return "\n".join(L)

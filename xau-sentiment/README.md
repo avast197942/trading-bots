@@ -27,11 +27,19 @@ python3 trading_report.py --manual manual_input.json --chart xauusd_zones.png --
 
 İş akışı: `.github/workflows/xau-sentiment.yml`. Secret adları seviye botuyla aynıdır.
 
-## NAS100
+## Veri kaynakları (elle giriş gerekmez)
 
-Raporun sonunda NAS100 bölümü vardır: genel oran (`forexbot/sentiment_nas.py`, 12 saatten eskiyse «eski» uyarısı + FXSSI canlı ortalama), kontrarian yorum, VIX uyarısı. Titan FX için ücretsiz NAS100 verisi yoktur (API yalnızca USDJPY/EURUSD/XAUUSD), bu yüzden yalnızca not düşülür. OANDA fiyatı ücretsiz kaynaklarda olmadığından fiyat CME NQ vadelisinden gelir.
+- **Genel oran (XAUUSD, NAS100):** FXSSI current-ratios, canlı (ortalama + firma bazında). tradersentiments.com Vercel bot doğrulaması (429) arkasında olduğu için otomatik çekilemez; `sentiment_xau.py` / `sentiment_nas.py` değerleri yalnızca FXSSI alınamazsa «YEDEK, canlı alınamadı - ESKİ» etiketiyle kullanılır.
+- **OANDA Position Book bölgeleri:** FXSSI OANDA «deneme ucu» (`c.fxssi.com/api/order-book`), token gerektirmez; veri ~2 gün gecikmelidir (raporda saat olarak yazılır). Bölgeler fiyat ±%5 içinde kayan pencerelerle (fiyatın %0,5'i genişliğinde) otomatik türetilir. Canlı alınamazsa sabit modül verisi «YEDEK» etiketiyle gösterilir. İsteğe bağlı ek: SS botuna «oanda» başlığıyla OANDA Position Book ekran görüntüsü; ekran görüntüsü kaydı FXSSI verisinden daha yeniyse o kullanılır.
+- **Titan FX:** XAUUSD için canlı. NAS100 için ücretsiz veri yok (not düşülür).
+- **VIX:** CBOE canlı; alınamazsa modüldeki değer.
+- `manual_input.json` zorunlu değildir; yalnızca son çare ve grafikteki «Masa havuzu» bantları içindir.
 
-OANDA Position Book zonları yalnızca varsa gösterilir ve grafik (`nas100_zones.png`) yalnızca o zaman üretilir. Öncelik: `manual_input.json` > `NAS100.oanda_position_book` → yerel `state/oanda_zones.json` (SS botu yazar; Actions bu dosyayı görmez) → `sentiment_nas.py` zonları (doluysa).
+## NAS100 (ayrıntı)
+
+Raporun sonunda NAS100 bölümü vardır: canlı FXSSI genel oranı, kontrarian yorum, VIX uyarısı. Titan FX için ücretsiz NAS100 verisi yoktur, yalnızca not düşülür. OANDA fiyatı ücretsiz kaynaklarda olmadığından fiyat CME NQ vadelisinden gelir.
+
+NAS100 grafiği (`nas100_zones.png`) zon varsa üretilir. Öncelik: canlı FXSSI defteri (ya da daha yeni SS kaydı) → `manual_input.json` > `NAS100.oanda_position_book` → `sentiment_nas.py` zonları (yalnızca «YEDEK»).
 
 ### SS (ekran görüntüsü) ile zon güncelleme (kullanıcının bilgisayarındaki SS botu)
 

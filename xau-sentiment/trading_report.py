@@ -249,7 +249,7 @@ def vix_line(cboe, live):
 
 # ---------------- bolumler ----------------
 def oanda_manual_section(m, sym, price):
-    lines = [f"OANDA Position Book - {m.get('kaynak','')} | {pretty_ts(m.get('zaman',''))}{age_note(m.get('zaman',''))} | fiyat ~{fmt(m.get('fiyat', price), sym)}"]
+    lines = [f"OANDA Position Book - {m.get('kaynak','')} | {pretty_ts(m.get('zaman',''))}{(' ' + m['not']) if m.get('not') else age_note(m.get('zaman',''))} | fiyat ~{fmt(m.get('fiyat', price), sym)}"]
     ref = m.get("fiyat") or price
     for side, lab in (("short", "SHORT"), ("long", "LONG")):
         for c in sorted(m.get(side, []), key=lambda c: -c["hi"]):
@@ -350,52 +350,12 @@ def fxssi_oanda_fallback(book, sym):
 
 
 
-# 88forexbrokers/FXSSI yedek (modülde AGGREGATE_FXSSI yoksa, canlı da alınamazsa; 07.12.2026)
-FXSSI_YEDEK = {
-    "XAUUSD": {"avg_long": 62.5, "kaynak": "88forexbrokers/FXSSI", "zaman": "07.12.2026"},
-    "NAS100": {"avg_long": 63.3, "kaynak": "88forexbrokers/FXSSI", "zaman": "07.12.2026"},
-}
-
-
-def _module_fxssi(sym):
-    """sentiment_xau/nas içinde AGGREGATE_FXSSI varsa onu kullan."""
-    mod = SX if sym == "XAUUSD" else (SN if sym == "NAS100" else None)
-    a = getattr(mod, "AGGREGATE_FXSSI", None) if mod is not None else None
-    if not a:
-        return None
-    avg = a.get("average", a).get("long") if isinstance(a.get("average"), dict) else a.get("avg_long") or a.get("long")
-    if avg is None:
-        return None
-    return {"avg_long": float(avg), "kaynak": a.get("source", "88forexbrokers/FXSSI"),
-            "zaman": a.get("updated_utc") or a.get("zaman") or a.get("date") or "07.12.2026"}
-
-
-def fxssi_aggregate_line(sym, fx):
-    """İkinci Genel oran satırı: canlı FXSSI > modül > 88forexbrokers/FXSSI (07.12.2026)."""
-    try:
-        d = (fx or {}).get("pairs", {}).get(sym)
-        if d and d.get("average") is not None:
-            avg = round(float(d["average"]), 1)
-            ft = datetime.fromtimestamp(fx["formed"], timezone.utc).astimezone(IST).strftime("%d.%m.%Y %H:%M TSİ")
-            return f"Genel oran (FXSSI Current Ratio | {ft}): Ortalama %{avg:g} Long / %{100 - avg:g} Short"
-    except Exception:
-        pass
-    try:
-        fb = _module_fxssi(sym) or FXSSI_YEDEK.get(sym)
-        if not fb:
-            return None
-        avg = float(fb["avg_long"])
-        tm = pretty_ts(fb.get("zaman", "")) or fb.get("zaman", "07.12.2026")
-        return f"Genel oran ({fb['kaynak']} | {tm}): Ortalama %{avg:g} Long / %{100 - avg:g} Short"
-    except Exception:
-        return None
-
 
 def aggregate_lines(sym, fx, manual_agg):
     if manual_agg:
         avg = manual_agg["avg_long"]
         br = manual_agg.get("brokers", {})
-        src = f"{manual_agg.get('kaynak','elle giris')} | {pretty_ts(manual_agg.get('zaman',''))}{age_note(manual_agg.get('zaman',''))}"
+        src = f"YEDEK, canli alinamadi - {manual_agg.get('kaynak','elle giris')} | {pretty_ts(manual_agg.get('zaman',''))}{age_note(manual_agg.get('zaman',''))}"
     elif fx and sym in fx["pairs"]:
         d = fx["pairs"][sym]
         avg = float(d["average"])
@@ -410,16 +370,37 @@ def aggregate_lines(sym, fx, manual_agg):
             f"  Firmalar (Long/Short): {s}"], avg
 
 
+def live_book(sym):
+    """Canli OANDA zonlari (FXSSI deneme ucu, ~2 gun gecikmeli) ya da daha yeni SS kaydi -> oanda_position_book semasi; yoksa None."""
+    if ZN is None:
+        return None
+    try:
+        d = ZN.en_iyi_zonlar(sym)
+    except Exception:
+        return None
+    if not d:
+        return None
+    gec = d.get("gecikme_sa")
+    return {"kaynak": d.get("kaynak", "SS"), "zaman": d.get("zaman", ""), "fiyat": d.get("fiyat"),
+            "short": d.get("short", []), "long": d.get("long", []),
+            "not": (f"[~{gec} saat gecikmeli, FXSSI deneme ucu - canli degil]" if gec is not None else "[SS kaydi]")}
+
+
+def fallback_book(book):
+    """Statik (modul/elle) defteri 'YEDEK' etiketle; ESKI bayragi age_note ile gelir."""
+    b = dict(book)
+    b["kaynak"] = "YEDEK, canli alinamadi - " + str(b.get("kaynak", ""))
+    return b
+
+
 def resolve_nas_book(manual):
     """NAS100 OANDA zonlari: manual_input.json > SS/elle state dosyasi > sentiment_nas.py (doluysa). Yoksa None."""
+    lb = live_book("NAS100")
+    if lb:
+        return lb
     m = (manual.get("NAS100") or {}).get("oanda_position_book")
     if m and (m.get("short") or m.get("long")):
-        return m
-    if ZN is not None:
-        d = ZN.load("NAS100")
-        if d:
-            return {"kaynak": f"OANDA Position Book ({d.get('kaynak', 'SS')})", "zaman": d.get("zaman", ""), "fiyat": d.get("fiyat"),
-                    "short": d.get("short", []), "long": d.get("long", [])}
+        return fallback_book(m)
     if SN is not None:
         oz = SN.OANDA_POSITION_ZONES
         def conv(zs):
@@ -433,7 +414,7 @@ def resolve_nas_book(manual):
             return out
         sh, lg = conv(oz.get("short_zones")), conv(oz.get("long_zones"))
         if sh or lg:
-            return {"kaynak": oz.get("source", "sentiment_nas.py"), "zaman": oz.get("timestamp") or "", "fiyat": oz.get("last_price"),
+            return {"kaynak": "YEDEK, canli alinamadi - " + str(oz.get("source", "sentiment_nas.py")), "zaman": oz.get("timestamp") or "", "fiyat": oz.get("last_price"),
                     "short": sh, "long": lg}
     return None
 
@@ -453,31 +434,26 @@ def nas_section(manual, q, fx, vl):
         out += l
         read += r
     else:
-        out.append("OANDA Position Book: seviye verisi henuz yok (placeholder). OANDA book ekran goruntusunu SS botuna 'oanda' notuyla gonderin"
-                   " ya da manual_input.json > NAS100 > oanda_position_book alanini doldurun.")
+        out.append("OANDA Position Book: canli kaynak (FXSSI) alinamadi, yedek zon yok. Istege bagli: OANDA book SS'ini SS botuna 'oanda' notuyla gonderin.")
     if SN is not None:
         out.append("Titan FX: NAS100 icin ucretsiz canli veri yok (arac yalnizca USDJPY/EURUSD/XAUUSD); " + SN.TITAN_FX_NOTE.get("url", ""))
     if read:
         out.append("🎯 Stop / likidite okumasi:")
         out += [f"  - {x}" for x in read]
-    ag = m.get("aggregate")
-    if not ag and SN is not None:
-        a = SN.AGGREGATE_LONG_SHORT
-        ag = {"kaynak": a["source"] + " (sentiment_nas.py)", "zaman": a["updated_utc"], "avg_long": a["average"]["long"],
-              "brokers": {b["name"]: b["long"] for b in a["brokers"]}}
     avg = None
-    if ag:
-        avg = ag["avg_long"]
-        br = ", ".join(f"{k} {x:.0f}/{100 - x:.0f}" for k, x in sorted(ag.get("brokers", {}).items(), key=lambda kv: -kv[1]))
-        out.append(f"Genel oran ({ag.get('kaynak', '')} | {pretty_ts(ag.get('zaman', ''))}{age_note(ag.get('zaman', ''))}): Ortalama %{avg:g} Long / %{100 - avg:g} Short")
-        if br:
-            out.append(f"  Firmalar (Long/Short): {br}")
-        try:
-            fl = fxssi_aggregate_line(sym, fx)
-            if fl:
-                out.append(fl)
-        except Exception:
-            pass
+    if fx and sym in fx.get("pairs", {}):
+        al, avg = aggregate_lines(sym, fx, None)  # canli FXSSI: ortalama + firmalar
+        out += al
+    else:
+        ag = m.get("aggregate")
+        if not ag and SN is not None:
+            a = SN.AGGREGATE_LONG_SHORT
+            ag = {"kaynak": a["source"] + " (sentiment_nas.py)", "zaman": a["updated_utc"], "avg_long": a["average"]["long"],
+                  "brokers": {b["name"]: b["long"] for b in a["brokers"]}}
+        if ag:
+            al, avg = aggregate_lines(sym, fx, ag)
+            out += al
+    if avg is not None:
         out.append(f"  Kontrarian: {contrarian(avg)}.")
     out += ["", vl, ""]
     return out, book
@@ -511,6 +487,16 @@ def build_report(manual):
         head = f"=== {sym} ==="
         out.append(head)
         out.append(f"Fiyat (OANDA/TradingView): {fmt(p, sym) if p else 'alinamadi'}" + (f" ({chg:+.2f}%)" if chg is not None else ""))
+        # 0) XAUUSD: canli kaynaklar once, sabit modul verisi yalnizca yedek
+        if sym == "XAUUSD":
+            m = dict(m)
+            lb = live_book(sym)
+            if lb:
+                m["oanda_position_book"] = lb
+            elif m.get("oanda_position_book"):
+                m["oanda_position_book"] = fallback_book(m["oanda_position_book"])
+            if fx and sym in fx.get("pairs", {}):
+                m.pop("aggregate", None)
         # 1) OANDA
         read_all = []
         if "oanda_position_book" in m:
@@ -546,13 +532,6 @@ def build_report(manual):
         # 4) genel oran
         al, avg = aggregate_lines(sym, fx, m.get("aggregate"))
         out += al
-        if sym == "XAUUSD":
-            try:
-                fl = fxssi_aggregate_line(sym, fx)
-                if fl:
-                    out.append(fl)
-            except Exception:
-                pass
         if avg is not None:
             out.append(f"  Kontrarian: {contrarian(avg)}.")
         out.append("")
@@ -781,11 +760,18 @@ def main():
     print(rep)
     if a.out:
         open(a.out, "w", encoding="utf-8").write(rep + "\n")
-    book = (manual.get("XAUUSD") or {}).get("oanda_position_book")
+    book = live_book("XAUUSD") or (manual.get("XAUUSD") or {}).get("oanda_position_book")
     masa = (manual.get("XAUUSD") or {}).get("masa_havuzu")
     chart = None
     if book:
-        chart = plot_xauusd_zones(book, masa, a.chart)
+        pts = [z[k] for sd in ("short", "long") for z in book.get(sd, []) for k in ("lo", "hi")]
+        for b in (masa or {}).values():
+            pts += [b["lo"], b["hi"]]
+        if book.get("fiyat"):
+            pts.append(float(book["fiyat"]))
+        ymin = min(3650, (min(pts) - 15) // 50 * 50) if pts else 3650
+        ymax = max(3870, -(-(max(pts) + 15) // 50) * 50) if pts else 3870
+        chart = plot_xauusd_zones(book, masa, a.chart, ymin=ymin, ymax=ymax)
         print(f"\nGrafik kaydedildi: {chart}")
     charts = [chart] if chart else []
     nb = resolve_nas_book(manual)

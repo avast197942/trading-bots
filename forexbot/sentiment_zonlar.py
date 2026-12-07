@@ -6,7 +6,7 @@
 - Elle: python sentiment_zonlar.py set NAS100 --fiyat 26850 --short 26800-26900:30,26700-26750:25 --long 26600-26650:40
 Standart kütüphane. Hata olursa istisna fırlatmaz (kitap_cevabi None döner)."""
 import argparse, base64, json, os, re, sys, urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Istanbul")
@@ -76,6 +76,107 @@ def fmt_zones(d):
     g = lambda z: f"{z['lo']:g}-{z['hi']:g} (%{z['pct']:g})"
     return ("  SHORT: " + (", ".join(g(z) for z in d.get("short", [])) or "-"),
             "  LONG: " + (", ".join(g(z) for z in d.get("long", [])) or "-"))
+
+
+# ---------------------------------------------------------------- CANLI ücretsiz kaynaklar (FXSSI) - token/elle giriş yok
+# OANDA Position Book: FXSSI "deneme ucu" (c.fxssi.com/api/order-book) ~2 gün gecikmeli OANDA defteri verir.
+# Genel oran: FXSSI current-ratios (OANDA, Dukascopy, InstaForex, XM, FX Blue, AMarkets, MyFxBook ... + ortalama).
+# Her çalıştırmada her uç için en fazla 1 istek (önbellek). Hata olursa None döner (çağıran yedeğe düşer).
+_UA = {"User-Agent": "Mozilla/5.0 (compatible; forexbot/1.0)"}
+_CACHE = {}
+BROKER_AD = {"ftroanda": "OANDA", "dukscopy": "Dukascopy", "instfor": "InstaForex", "xm": "XM", "fxblue": "FX Blue",
+             "amarkets": "AMarkets", "myfxbook": "MyFxBook", "fiboforx": "FiboGroup"}
+FXSSI_PAIR = {"XAUUSD": "XAUUSD", "NAS100": "NAS100"}
+
+
+def _fx_json(url, referer, timeout=12):
+    if url in _CACHE:
+        return _CACHE[url]
+    h = dict(_UA, Referer=referer, Origin="https://fxssi.com")
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
+        j = json.loads(r.read().decode("utf-8", "replace"))
+    _CACHE[url] = j
+    return j
+
+
+def fxssi_oranlar(sym):
+    """Canlı genel oran: {'avg': long%, 'brokers': {ad: long%}, 'zaman': ISO-UTC} ya da None."""
+    try:
+        j = _fx_json("https://c.fxssi.com/api/current-ratios", "https://fxssi.com/tools/current-ratio")
+        d = j["pairs"][FXSSI_PAIR[sym]]
+        br = {BROKER_AD[k]: float(v) for k, v in d.items() if k in BROKER_AD}
+        z = datetime.fromtimestamp(j["formed"], timezone.utc).isoformat(timespec="minutes")
+        return {"avg": float(d["average"]), "brokers": br, "zaman": z}
+    except Exception:
+        return None
+
+
+def _pencere_zonlar(lv, key, fiyat, genis, adim, n=3):
+    """Seviyeleri kayan pencerelerle topla; birbiriyle örtüşmeyen en yoğun n bölge ([lo,hi,pay%]), fiyat ±%5 içinde."""
+    val = {round(l["price"] / adim): float(l.get(key) or 0) for l in lv if abs(l["price"] - fiyat) <= fiyat * 0.05}
+    k = max(1, int(round(genis / adim)))
+    cand = []
+    for i in val:
+        t = sum(val.get(i + j, 0.0) for j in range(k))
+        if t > 0:
+            cand.append((t, i))
+    cand.sort(reverse=True)
+    secil = []
+    for t, i in cand:
+        if all(abs(i - a) >= k for _, a in secil):
+            secil.append((t, i))
+        if len(secil) >= n:
+            break
+    out = [{"lo": i * adim, "hi": (i + k) * adim, "pct": round(t)} for t, i in secil if round(t) >= 1]
+    out.sort(key=lambda z: z["lo"])
+    m = []
+    for z in out:  # bitişik pencereleri birleştir
+        if m and m[-1]["hi"] == z["lo"]:
+            m[-1] = {"lo": m[-1]["lo"], "hi": z["hi"], "pct": m[-1]["pct"] + z["pct"]}
+        else:
+            m.append(z)
+    return m
+
+
+def fxssi_kitap(sym):
+    """Canlı (gecikmeli) OANDA Position Book bölgeleri: {fiyat, short[], long[], zaman(ISO UTC), kaynak, gecikme_sa} ya da None."""
+    try:
+        j = _fx_json(f"https://c.fxssi.com/api/order-book?pair={FXSSI_PAIR[sym]}", "https://fxssi.com/tools/order-book")
+        lv, fiyat, adim = j["levels"], float(j["price"]), float(j["step"])
+        genis = max(adim, round(fiyat * 0.005 / adim) * adim)
+        sh = _pencere_zonlar(lv, "ps", fiyat, genis, adim)   # ps = short pozisyonlar
+        lg = _pencere_zonlar(lv, "pl", fiyat, genis, adim)   # pl = long pozisyonlar
+        if not (sh or lg):
+            return None
+        t = datetime.fromtimestamp(j["time"], timezone.utc)
+        gec = (datetime.fromtimestamp(j["server_time"], timezone.utc) - t).total_seconds() / 3600
+        return {"fiyat": round(fiyat, 2), "short": sh, "long": lg, "zaman": t.isoformat(timespec="minutes"),
+                "kaynak": "FXSSI OANDA deneme ucu", "gecikme_sa": round(gec)}
+    except Exception:
+        return None
+
+
+def _zt(d):
+    try:
+        t = datetime.fromisoformat(str(d.get("zaman", "")).replace("Z", "+00:00"))
+        return t if t.tzinfo else t.replace(tzinfo=TZ)
+    except Exception:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def en_iyi_zonlar(sym):
+    """OANDA bölgeleri: canlı FXSSI defteri ile SS/elle kaydın (varsa) daha YENİ olanı; ikisi de yoksa None
+    (o zaman çağıran sentiment_xau/nas.py sabit verisine 'yedek, ESKİ' diye düşer)."""
+    canli, kayit = fxssi_kitap(sym), load(sym)
+    adaylar = [d for d in (canli, kayit) if d]
+    return max(adaylar, key=_zt) if adaylar else None
+
+
+def zon_baslik(d):
+    """Zon bloğu başlığı: tarih + kaynak + (canlı kaynakta) gecikme."""
+    t = _zt(d).astimezone(TZ).strftime("%d.%m.%Y %H:%M TSİ")
+    ek = f", ~{d['gecikme_sa']} sa gecikmeli" if d.get("gecikme_sa") is not None else ""
+    return f"OANDA seviyeleri ({t}, {d.get('kaynak', 'SS')}{ek}):"
 
 
 # ---------------------------------------------------------------- SS okuma (ücretsiz Gemini)

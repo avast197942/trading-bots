@@ -42,26 +42,19 @@ def format_nas_sentiment_block():
         if SN is None:
             return ""
         L = ["", "📈 NAS100 Sentiment (OANDA + genel oran)"]
-        ov = Z.load("NAS100") if Z else None
+        ov = Z.en_iyi_zonlar("NAS100") if Z else None   # canlı FXSSI OANDA defteri (ya da daha yeni SS kaydı)
         oz = SN.OANDA_POSITION_ZONES
         if ov:
             s1, s2 = Z.fmt_zones(ov)
-            L += [f"OANDA seviyeleri ({str(ov.get('zaman', ''))[:16].replace('T', ' ')} TSİ, {ov.get('kaynak', 'SS')}):", s1, s2]
+            L += [Z.zon_baslik(ov), s1, s2]
         elif oz.get("short_zones") or oz.get("long_zones"):
             g = lambda zs: ", ".join(f"{z['range']} (%{z['pct']})" for z in zs) or "-"
-            L += [f"OANDA seviyeleri ({oz.get('timestamp') or 'zaman yok'}):", f"  SHORT: {g(oz['short_zones'])}", f"  LONG: {g(oz['long_zones'])}"]
+            L += [f"OANDA seviyeleri (YEDEK, canlı alınamadı - ESKİ: {oz.get('timestamp') or 'zaman yok'}):", f"  SHORT: {g(oz['short_zones'])}", f"  LONG: {g(oz['long_zones'])}"]
         else:
-            L.append("OANDA seviyeleri: henüz yok → OANDA Position Book ekran görüntüsünü başlığa 'oanda' yazarak gönderin.")
-        ag = SN.AGGREGATE_LONG_SHORT
-        avg = ag["average"]
-        br = ", ".join(f"{b['name']} {b['long']}/{b['short']}" for b in ag["brokers"])
-        L.append(f"Genel oran ({ag['source'].split(' ')[0]}{_yas(ag['updated_utc'])}): %{avg['long']} Long / %{avg['short']} Short ({br})")
-        try:
-            if XB is not None:
-                L.append(XB.fxssi_oran_satiri("NAS100"))
-        except Exception:
-            pass
-        L.append(f"  Kontrarian: {_kontrarian(avg['long'])}.")
+            L.append("OANDA seviyeleri: canlı kaynak alınamadı (isteğe bağlı: OANDA Position Book SS'ini başlığa 'oanda' yazarak gönderin).")
+        satir, avg = XB.genel_oran("NAS100")
+        L.append(satir)
+        L.append(f"  Kontrarian: {_kontrarian(avg)}.")
         L.append("Titan FX: NAS100 için ücretsiz canlı veri yok (araç yalnızca USDJPY/EURUSD/XAUUSD); elle: research.titanfx.com/order-position-info")
         if XB is not None:
             try:
