@@ -66,6 +66,11 @@ def format_nas_sentiment_block():
             L += HR.satirlar()
         except Exception:
             pass
+        try:
+            import heatmap_ozet as HO
+            L += HO.ozet_satirlari("NAS100")
+        except Exception:
+            pass
         L.append("Perakende verisi tek başına sinyal değildir; yatırım tavsiyesi değildir.")
         return "\n".join(L)
     except Exception:
@@ -79,7 +84,19 @@ def blok_for(tk=None, sym=None):
             return ""
         c = Z.canon(tk, sym)
         if c == "XAUUSD" and XB is not None:
-            return XB.format_xau_sentiment_block()
+            blk = XB.format_xau_sentiment_block()
+            if blk:
+                try:
+                    import heatmap_ozet as HO
+                    ek = HO.ozet_satirlari("XAUUSD")
+                    if ek:
+                        # uyarı satırının üstüne ekle
+                        satirlar = blk.split("\n")
+                        i = next((k for k, x in enumerate(satirlar) if x.startswith("Perakende verisi")), len(satirlar))
+                        blk = "\n".join(satirlar[:i] + ek + satirlar[i:])
+                except Exception:
+                    pass
+            return blk
         if c == "NAS100":
             return format_nas_sentiment_block()
     except Exception:

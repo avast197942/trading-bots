@@ -31,6 +31,10 @@ try:
 except Exception:
     SN = None
 try:
+    import heatmap_ozet as HO  # canli kaynaklardan ortalama L/S + 1D/4H igne tahmini
+except Exception:
+    HO = None
+try:
     import heatmap_referans as HR  # NAS100 heatmap referanslari (Coinfuty, PumpGlass)
 except Exception:
     HR = None
@@ -464,6 +468,11 @@ def nas_section(manual, q, fx, vl):
             out += HR.satirlar()
         except Exception:
             pass
+    if HO is not None:
+        try:
+            out += HO.ozet_satirlari("NAS100")
+        except Exception:
+            pass
     out += ["", vl, ""]
     return out, book
 
@@ -543,6 +552,11 @@ def build_report(manual):
         out += al
         if avg is not None:
             out.append(f"  Kontrarian: {contrarian(avg)}.")
+        if sym == "XAUUSD" and HO is not None:
+            try:
+                out += HO.ozet_satirlari("XAUUSD")
+            except Exception:
+                pass
         out.append("")
         out.append(vl)
         out.append("")
