@@ -17,6 +17,8 @@ Telegram için kural bazlı piyasa seviyesi ve grafik analizi botu. Parite, emti
 | `masa_lib.py`, `masa_ind.py`, `masa_net.py`, `masa_report.py` | Veri (Yahoo, Hyperliquid, ForexFactory), göstergeler, ağ ve rapor yardımcıları. |
 | `sentiment_xau.py` | XAUUSD retail long/short yoğunlaşma (OANDA/Titan FX fiyat seviyeleri + aggregate %), VIX eşik uyarısı. |
 | `sentiment_nas.py` | NAS100/US100 retail long/short yoğunlaşma (aggregate % + OANDA/Titan FX notları). SS analizinde de kullanılır. |
+| `heatmap_coinfuty.py` | Coinfuty US100 liquidation heatmap yardımcısı (ücretsiz, login yok). Bot raporları ve SS için kısa özet + link. |
+| `heatmap_pumpglass.py` | PumpGlass QQQUSDT liquidation heatmap yardımcısı (liquidation + order book + whale entry). Ücretsiz, login yok. |
 | `free_llm.py` | Ücretsiz modeller arasında sıralı yedekli yorum üretimi (Gemini, OpenRouter, Groq, yerel LiteLLM). |
 
 Veri kaynakları ücretsizdir. Alınamayan veri uydurulmaz, "alınamadı" yazılır. Saatler Türkiye saatidir (TSİ, Europe/Istanbul).
