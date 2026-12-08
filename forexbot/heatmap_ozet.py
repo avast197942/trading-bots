@@ -230,31 +230,51 @@ def _usd(v):
     return f"${v / 1e6:.1f}M" if v >= 1e6 else f"${v / 1e3:.0f}K"
 
 
+def _coinfuty_us100():
+    import heatmap_coinfuty_model as CM
+    return CM.hesapla()
+
+
 def nas_zon_satirlari(girinti=""):
-    """NAS100 long/short likidasyon + emir duvarı seviyeleri (PumpGlass QQQUSDT, QQQ→NQ oranıyla çevrilmiş). Veri yoksa []."""
+    """NAS100 long/short bölgeleri: (1) PumpGlass QQQUSDT likidasyon+emir duvarı, (2) Coinfuty US100 tahmini likidasyon modeli.
+    Her kaynak bağımsız; veri gelmeyen kaynak atlanır ve satırda söylenir. Hiçbiri yoksa []."""
     try:
-        r = _parallel({"pg": pumpglass_qqq_zonlar, "nq": lambda: _yahoo("NAS100", "1d", "1mo")})
-        z, nq = r.get("pg"), r.get("nq")
-        if not z or not nq:
+        r = _parallel({"pg": pumpglass_qqq_zonlar, "nq": lambda: _yahoo("NAS100", "1d", "1mo"), "cf": _coinfuty_us100})
+        z, nq, cf = r.get("pg"), r.get("nq"), r.get("cf")
+        if not nq:
             return []
         nqp = nq[1]
-        k = nqp / z["fiyat"]
-        mx = max([s for _, _, s in z["kumeler"]] or [1])
-        cv = lambda qp: qp * k
-        def parca(items):
-            return " | ".join(f"{cv(p):.0f} ({pc:+.1f}%, {_usd(s)}, güç %{s / mx * 100:.0f})" for p, pc, s in items)
-        lg = sorted([c for c in z["kumeler"] if c[1] < 0], key=lambda c: -c[1])[:3]
-        sh = sorted([c for c in z["kumeler"] if c[1] > 0], key=lambda c: c[1])[:3]
-        L = [f"{girinti}Heatmap likidasyon bölgeleri (PumpGlass QQQUSDT, canlı; QQQ {z['fiyat']:.2f} → NQ {nqp:.0f} oranıyla çevrildi, x{k:.2f}; güç = en büyük kümeye göre):"]
-        if lg:
-            L.append(f"{girinti}  LONG likidasyon (fiyatın altı): " + parca(lg))
-        if sh:
-            L.append(f"{girinti}  SHORT likidasyon (fiyatın üstü): " + parca(sh))
-        for tip, ad in (("bid", "alım emri duvarı (bid)"), ("ask", "satım emri duvarı (ask)")):
-            ws = sorted({(p, pc, s, x) for t_, p, pc, s, x in z["duvarlar"] if t_ == tip})
-            if ws:
-                L.append(f"{girinti}  {ad}: " + " | ".join(f"{cv(p):.0f} ({pc:+.1f}%, {_usd(s)}, çevresinin {x:g} katı)" for p, pc, s, x in ws))
-        L.append(f"{girinti}  Coinfuty US100: sayfa fiyat bölgesi vermiyor (harita tarayıcıda çiziliyor), yalnızca link.")
-        return L if len(L) > 2 else []
+        L = []
+        if z:
+            k = nqp / z["fiyat"]
+            mx = max([s_ for _, _, s_ in z["kumeler"]] or [1])
+            cv = lambda qp: qp * k
+            parca = lambda items: " | ".join(f"{cv(p):.0f} ({pc:+.1f}%, {_usd(s_)}, güç %{s_ / mx * 100:.0f})" for p, pc, s_ in items)
+            lg = sorted([c for c in z["kumeler"] if c[1] < 0], key=lambda c: -c[1])[:3]
+            sh = sorted([c for c in z["kumeler"] if c[1] > 0], key=lambda c: c[1])[:3]
+            B = [f"{girinti}Heatmap likidasyon bölgeleri (PumpGlass QQQUSDT, canlı; QQQ {z['fiyat']:.2f} → NQ {nqp:.0f} oranıyla çevrildi, x{k:.2f}; güç = en büyük kümeye göre):"]
+            if lg:
+                B.append(f"{girinti}  LONG likidasyon (fiyatın altı): " + parca(lg))
+            if sh:
+                B.append(f"{girinti}  SHORT likidasyon (fiyatın üstü): " + parca(sh))
+            for tip, ad in (("bid", "alım emri duvarı (bid)"), ("ask", "satım emri duvarı (ask)")):
+                ws = sorted({(p, pc, s_, x) for t_, p, pc, s_, x in z["duvarlar"] if t_ == tip})
+                if ws:
+                    B.append(f"{girinti}  {ad}: " + " | ".join(f"{cv(p):.0f} ({pc:+.1f}%, {_usd(s_)}, çevresinin {x:g} katı)" for p, pc, s_, x in ws))
+            if len(B) > 1:
+                L += B
+        else:
+            L.append(f"{girinti}PumpGlass QQQUSDT: veri alınamadı, atlandı.")
+        if cf and (cf["long"] or cf["short"]):
+            k2 = nqp / cf["fiyat"]
+            pr = lambda items: " | ".join(f"{p * k2:.0f} ({(p / cf['fiyat'] - 1) * 100:+.1f}%, güç %{g * 100:.0f})" for p, g in sorted(items, key=lambda x: abs(x[0] - cf['fiyat'])))
+            L.append(f"{girinti}Coinfuty US100 tahmini likidasyon seviyeleri (Coinfuty modeli tahmini: kendi public API'sinden fiyat+OI+L/S ile hesaplandı; US100 {cf['fiyat']:.0f} → NQ {nqp:.0f}, x{k2:.4f}; güç = en büyük bölgeye göre):")
+            if cf["long"]:
+                L.append(f"{girinti}  LONG (fiyatın altı): " + pr(cf["long"]))
+            if cf["short"]:
+                L.append(f"{girinti}  SHORT (fiyatın üstü): " + pr(cf["short"]))
+        else:
+            L.append(f"{girinti}Coinfuty US100: tahmini seviye verisi alınamadı, atlandı (yalnızca link).")
+        return L if any("LONG" in x or "SHORT" in x for x in L) else []
     except Exception:
         return []
