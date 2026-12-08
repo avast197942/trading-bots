@@ -195,6 +195,14 @@ class Bot:
                     ozet["tam_analiz"] = True
         except Exception as e:
             log("tam analiz eki hatası " + type(e).__name__ + " " + str(e)[:120])
+        try:   # yalnızca XAUUSD / NAS100: sentiment bloğu (diğer enstrümanlar '' -> değişmez)
+            import sentiment_blok as SB
+            _tk = ozet.get("sembol")
+            _blk = SB.blok_for(_tk, _tk) if _tk else ""
+            if _blk:
+                cevap = cevap.rstrip() + "\n" + _blk
+        except Exception as e:
+            log("sentiment bloğu hatası " + type(e).__name__)
         if ack:
             self.api("deleteMessage", chat_id=chat, message_id=ack)
         self.gonder(chat, cevap, mid)

@@ -463,6 +463,11 @@ def nas_section(manual, q, fx, vl):
             out += al
     if avg is not None:
         out.append(f"  Kontrarian: {contrarian(avg)}.")
+    if HO is not None:
+        try:
+            out += HO.nas_zon_satirlari()
+        except Exception:
+            pass
     if HR is not None:
         try:
             out += HR.satirlar()

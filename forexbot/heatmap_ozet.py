@@ -186,3 +186,75 @@ def ozet_satirlari(sym, girinti=""):
         return L
     except Exception:
         return []
+
+
+# ---------------- NAS100: PumpGlass QQQUSDT likidasyon kümeleri + emir defteri duvarları (fiyat seviyesi) ----------------
+_NUM = r"\$([\d,]+(?:\.\d+)?)"
+_PCT = r"([+\-−]\d+(?:\.\d+)?)%"
+
+
+def _mkt(sz, unit):
+    return float(sz.replace(",", "")) * {"K": 1e3, "M": 1e6, "B": 1e9}.get(unit.upper(), 1.0)
+
+
+def pumpglass_qqq_zonlar():
+    """PumpGlass QQQUSDT sayfasının sunucu tarafında yazılmış metninden: {'fiyat': QQQ, 'kumeler': [(qqq_fiyat, yüzde, $büyüklük)],
+    'duvarlar': [(taraf 'bid'|'ask', qqq_fiyat, yüzde, $büyüklük, katı)]}. Veri yoksa None. Tarayıcı XHR'ı ya da giriş kullanılmaz."""
+    t = _text(_get(PG["NAS100"]))
+    m = re.search(r"Within 15% of the price " + _NUM, t)
+    if not m:
+        return None
+    fiyat = _num(m.group(1))
+    kum = {}
+    for mm in re.finditer(_NUM + r" \(" + _PCT + r", " + _NUM + r"([KMB])\)", t):  # "The largest clusters: $637.10 (-2.0%, $7.5M), ..."
+        p = _num(mm.group(1)); pc = float(mm.group(2).replace("−", "-"))
+        kum[round(p, 2)] = (p, pc, _mkt(mm.group(3), mm.group(4)))
+    for mm in re.finditer(r"(?:Nearest|Largest)(?: and largest)? (?:long|short) cluster " + _NUM + r" " + _PCT + r" " + _NUM + r"([KMB])", t):
+        p = _num(mm.group(1)); pc = float(mm.group(2).replace("−", "-"))
+        kum[round(p, 2)] = (p, pc, _mkt(mm.group(3), mm.group(4)))
+    duv = []
+    for mm in re.finditer(r"(?:Largest wall: )?(bid|ask) at " + _NUM + r" \(" + _PCT + r"\), " + _NUM + r"([KMB]), (\d+(?:\.\d+)?)x", t):
+        duv.append((mm.group(1), _num(mm.group(2)), float(mm.group(3).replace("−", "-")), _mkt(mm.group(4), mm.group(5)), float(mm.group(6))))
+    i = t.find("Walls that stand out right now:")
+    if i >= 0:
+        seg = t[i:i + 400]
+        for mm in re.finditer(_NUM + r" \(" + _PCT + r", " + _NUM + r"([KMB])\), (\d+(?:\.\d+)?)x", seg):
+            p = _num(mm.group(1)); pc = float(mm.group(2).replace("−", "-"))
+            duv.append(("bid" if pc < 0 else "ask", p, pc, _mkt(mm.group(3), mm.group(4)), float(mm.group(5))))
+    if not kum and not duv:
+        return None
+    return {"fiyat": fiyat, "kumeler": sorted(kum.values(), key=lambda x: x[1]), "duvarlar": duv}
+
+
+def _usd(v):
+    return f"${v / 1e6:.1f}M" if v >= 1e6 else f"${v / 1e3:.0f}K"
+
+
+def nas_zon_satirlari(girinti=""):
+    """NAS100 long/short likidasyon + emir duvarı seviyeleri (PumpGlass QQQUSDT, QQQ→NQ oranıyla çevrilmiş). Veri yoksa []."""
+    try:
+        r = _parallel({"pg": pumpglass_qqq_zonlar, "nq": lambda: _yahoo("NAS100", "1d", "1mo")})
+        z, nq = r.get("pg"), r.get("nq")
+        if not z or not nq:
+            return []
+        nqp = nq[1]
+        k = nqp / z["fiyat"]
+        mx = max([s for _, _, s in z["kumeler"]] or [1])
+        cv = lambda qp: qp * k
+        def parca(items):
+            return " | ".join(f"{cv(p):.0f} ({pc:+.1f}%, {_usd(s)}, güç %{s / mx * 100:.0f})" for p, pc, s in items)
+        lg = sorted([c for c in z["kumeler"] if c[1] < 0], key=lambda c: -c[1])[:3]
+        sh = sorted([c for c in z["kumeler"] if c[1] > 0], key=lambda c: c[1])[:3]
+        L = [f"{girinti}Heatmap likidasyon bölgeleri (PumpGlass QQQUSDT, canlı; QQQ {z['fiyat']:.2f} → NQ {nqp:.0f} oranıyla çevrildi, x{k:.2f}; güç = en büyük kümeye göre):"]
+        if lg:
+            L.append(f"{girinti}  LONG likidasyon (fiyatın altı): " + parca(lg))
+        if sh:
+            L.append(f"{girinti}  SHORT likidasyon (fiyatın üstü): " + parca(sh))
+        for tip, ad in (("bid", "alım emri duvarı (bid)"), ("ask", "satım emri duvarı (ask)")):
+            ws = sorted({(p, pc, s, x) for t_, p, pc, s, x in z["duvarlar"] if t_ == tip})
+            if ws:
+                L.append(f"{girinti}  {ad}: " + " | ".join(f"{cv(p):.0f} ({pc:+.1f}%, {_usd(s)}, çevresinin {x:g} katı)" for p, pc, s, x in ws))
+        L.append(f"{girinti}  Coinfuty US100: sayfa fiyat bölgesi vermiyor (harita tarayıcıda çiziliyor), yalnızca link.")
+        return L if len(L) > 2 else []
+    except Exception:
+        return []

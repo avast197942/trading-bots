@@ -62,6 +62,11 @@ def format_nas_sentiment_block():
             except Exception:
                 pass
         try:
+            import heatmap_ozet as HZ
+            L += HZ.nas_zon_satirlari()
+        except Exception:
+            pass
+        try:
             import heatmap_referans as HR
             L += HR.satirlar()
         except Exception:
