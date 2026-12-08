@@ -31,6 +31,10 @@ try:
 except Exception:
     SN = None
 try:
+    import heatmap_referans as HR  # NAS100 heatmap referanslari (Coinfuty, PumpGlass)
+except Exception:
+    HR = None
+try:
     import sentiment_zonlar as ZN  # SS'den okunan / elle girilen OANDA zonlari (yerel state dosyasi)
 except Exception:
     ZN = None
@@ -455,6 +459,11 @@ def nas_section(manual, q, fx, vl):
             out += al
     if avg is not None:
         out.append(f"  Kontrarian: {contrarian(avg)}.")
+    if HR is not None:
+        try:
+            out += HR.satirlar()
+        except Exception:
+            pass
     out += ["", vl, ""]
     return out, book
 

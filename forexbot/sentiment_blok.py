@@ -61,6 +61,11 @@ def format_nas_sentiment_block():
                 L.append(XB.vix_satiri())
             except Exception:
                 pass
+        try:
+            import heatmap_referans as HR
+            L += HR.satirlar()
+        except Exception:
+            pass
         L.append("Perakende verisi tek başına sinyal değildir; yatırım tavsiyesi değildir.")
         return "\n".join(L)
     except Exception:
