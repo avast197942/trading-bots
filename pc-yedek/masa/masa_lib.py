@@ -282,6 +282,12 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True, konu=No
     reply_to: optional existing message_id to quote. Truthy return keeps older callers working."""
     env, chat = CHATS[which]
     dry = (os.environ.get("MASA_DRYRUN") == "1") if dry is None else dry
+    try:   # ekonomik takvim veri günü etiketi (ekonomik_takvim.py); haber konusuna eklenmez
+        if konu != "haberler":
+            import ekonomik_takvim as _EK
+            text = _EK.ekle(text)
+    except Exception:
+        pass
     if note and NOTE.split(",")[0].lower() not in text.lower():
         text = text.rstrip() + "\n\n" + NOTE
     if dry:
