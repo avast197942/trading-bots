@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   PC'deki ozellestirilmis bot dosyalarini (C:\Users\ad\kaya\masa) yedek icin hazirlar: kopyalar, gizli bilgi taramasi yapar, zip'ler.
 .DESCRIPTION

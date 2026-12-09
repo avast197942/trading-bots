@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Ana PC kurulumunu tek seferde yapar: yeniden baslatma gorevleri (21:30, 23:43, 02:30), WhatsApp kapatma, dinleyici otomatik baslatma,
   BIOS bilgisi (yalnizca rapor). Sonunda durum tablosu gosterir ve otomatik oturum acmayi (autologon) hatirlatir.

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Telegram dinleyicilerini Windows oturumu acildiginda otomatik baslatir (kullanici baglaminda, 60 sn gecikmeyle, simge durumunda).
 .DESCRIPTION

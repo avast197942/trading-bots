@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Microsoft Sysinternals Autologon aracini indirir ve acar. Sifreyi Mehmet aracın penceresine KENDISI yazar.
 .DESCRIPTION
@@ -30,7 +30,7 @@ if ($Kontrol) { exit 0 }
 
 if ($Kaldir) {
     Assert-Yonetici
-    Set-ItemProperty -Path $Anahtar -Name AutoAdminLogon -Value '0'
+    Set-ItemProperty -Path $Anahtar -Name AutoAdminLogon -Value "0" -Type String
     Remove-ItemProperty -Path $Anahtar -Name DefaultPassword -ErrorAction SilentlyContinue
     Write-Host "Kapatildi. Autologon.exe'yi acip 'Disable' dugmesine de basin (LSA gizli bilgisi icin)."
     Durum

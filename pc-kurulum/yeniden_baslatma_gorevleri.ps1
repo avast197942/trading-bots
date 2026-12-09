@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Ana PC icin gunluk otomatik yeniden baslatma gorevleri: 21:30, 23:43, 02:30 (TSİ = PC saati).
 .DESCRIPTION

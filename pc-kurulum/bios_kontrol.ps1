@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Anakart / BIOS bilgisini ve (Dell/HP/Lenovo ise) BIOS ayarlarini Windows'tan okuma arayuzunun olup olmadigini GOSTERIR. Hicbir sey degistirmez.
 .DESCRIPTION

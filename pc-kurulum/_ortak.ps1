@@ -1,4 +1,4 @@
-# Ortak yardimcilar (diger betikler tarafindan yuklenir). Tek basina calistirilmaz.
+﻿# Ortak yardimcilar (diger betikler tarafindan yuklenir). Tek basina calistirilmaz.
 function Test-Yonetici {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

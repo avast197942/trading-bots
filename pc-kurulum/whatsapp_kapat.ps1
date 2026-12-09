@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Oturum acildiginda WhatsApp masaustu uygulamasini ve WhatsApp pencerelerini kapatir. "WhatsApp Kapat" gorevini kurar.
 .DESCRIPTION
