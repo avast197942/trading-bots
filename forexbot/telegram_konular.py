@@ -254,6 +254,22 @@ def sar(cls):
         api._tk = True
         sahip.api = api
 
+    # Giden analiz/rapor yanıtlarına ekonomik takvim (veri günü) etiketi - ekonomik_takvim.py; çok kısa servis notlarına eklenmez
+    sg = next((k for k in cls.__mro__ if "gonder" in k.__dict__), None)
+    if sg is not None and not getattr(sg.__dict__["gonder"], "_tk", False):
+        org_gonder = sg.__dict__["gonder"]
+
+        def gonder(self, chat, metin, *a, **kw):
+            try:
+                if isinstance(metin, str) and len(metin) >= int(os.environ.get("EKO_MIN_UZUNLUK", "80")):
+                    import ekonomik_takvim as _EK
+                    metin = _EK.ekle(metin)
+            except Exception:
+                pass
+            return org_gonder(self, chat, metin, *a, **kw)
+        gonder._tk = True
+        sg.gonder = gonder
+
     for ad in ("yetkili", "izinli_mi"):
         if ad in d and not getattr(d[ad], "_tk", False):
             org = d[ad]

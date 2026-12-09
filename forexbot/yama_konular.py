@@ -85,6 +85,34 @@ def yama_masa_lib(s):
     return yeni, "tg_send: konu parametresi + thread/protect + giden mesaj kaydı eklendi"
 
 
+TAKVIM_EK = """{ind}try:   # ekonomik takvim veri günü etiketi (ekonomik_takvim.py); haber konusuna eklenmez
+{ind}    if konu != "haberler":
+{ind}        import ekonomik_takvim as _EK
+{ind}        text = _EK.ekle(text)
+{ind}except Exception:
+{ind}    pass
+"""
+
+
+def yama_takvim_tg(s):
+    if "import ekonomik_takvim" in s:
+        return s, "takvim kancası zaten var"
+    m = re.search(r"^([ \t]+)if note and NOTE\b[^\n]*\n", s, re.M)
+    if not m:
+        return None, "tg_send içinde 'if note and NOTE' satırı bulunamadı"
+    return s[:m.start()] + TAKVIM_EK.format(ind=m.group(1)) + s[m.start():], "tg_send: ekonomik takvim etiketi eklendi"
+
+
+def yama_masa_lib_tam(s):
+    yeni, d1 = yama_masa_lib(s)
+    if yeni is None:
+        return None, d1
+    yeni2, d2 = yama_takvim_tg(yeni)
+    if yeni2 is None:
+        return None, d2
+    return yeni2, d1 + " | " + d2
+
+
 def yama_haber(s):
     if 'konu="haberler"' in s:
         return s, "zaten var"
@@ -94,7 +122,7 @@ def yama_haber(s):
     return yeni, f'haber gönderimleri Haberler konusuna yönlendirildi ({n} çağrı)'
 
 
-HEDEF = {"grafik_ss_telegram.py": yama_dinleyici, "islem_kontrol_telegram.py": yama_dinleyici, "masa_lib.py": yama_masa_lib, "masa_news.py": yama_haber}
+HEDEF = {"grafik_ss_telegram.py": yama_dinleyici, "islem_kontrol_telegram.py": yama_dinleyici, "masa_lib.py": yama_masa_lib_tam, "masa_news.py": yama_haber}
 
 
 def main(argv):

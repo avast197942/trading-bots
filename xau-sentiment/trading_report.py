@@ -27,6 +27,10 @@ try:
 except Exception:
     SX = None
 try:
+    import ekonomik_takvim as EK  # forexbot/ekonomik_takvim.py (ucretsiz canli takvim -> veri gunu etiketi)
+except Exception:
+    EK = None
+try:
     import sentiment_nas as SN  # forexbot/sentiment_nas.py (NAS100 aggregate + OANDA zon placeholder)
 except Exception:
     SN = None
@@ -748,6 +752,8 @@ def send_telegram(text, photo=None):
     photos = [photo] if isinstance(photo, str) else list(photo or [])
     """Grafik (sendPhoto) + metin raporu (sendMessage). Token/chat ortamdan veya telegram.env'den."""
     load_telegram_env()
+    if EK is not None:   # her giden mesaja veri gunu etiketi (gonderim aninda, Istanbul saati)
+        text = EK.ekle(text)
     tok = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
     chat = (os.environ.get("TELEGRAM_CHAT_ID") or os.environ.get("FOREXBOT_KANAL_ID") or "").strip()
     if not tok or not chat:
@@ -766,6 +772,8 @@ def send_telegram(text, photo=None):
         if ph and os.path.isfile(ph):
             data = Path(ph).read_bytes()
             cap = ("NAS100" if "nas" in os.path.basename(ph).lower() else "XAUUSD") + " — long/short yoğunlaşma (OANDA pozisyonları)"
+            if EK is not None:
+                cap = EK.ekle(cap)
             _tg_multipart(
                 tok, "sendPhoto",
                 {"chat_id": chat, "caption": cap, **ek},
