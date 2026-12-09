@@ -66,19 +66,51 @@ def foto_gonder(yol, baslik, reply_to=None, chat=KANAL, token=None, dry=None):
     if not tok or not os.path.exists(yol):
         return False
     sinir = uuid.uuid4().hex
-    alanlar = {"chat_id": str(chat), "caption": baslik[:1024]}
-    if reply_to:
-        alanlar["reply_to_message_id"] = str(reply_to); alanlar["allow_sending_without_reply"] = "true"
-    govde = b""
-    for k, v in alanlar.items():
-        govde += f"--{sinir}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8")
-    govde += f"--{sinir}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"{os.path.basename(yol)}\"\r\nContent-Type: image/png\r\n\r\n".encode()
-    govde += open(yol, "rb").read() + f"\r\n--{sinir}--\r\n".encode()
+    _hedefler = [{}]
+    if not reply_to:   # zamanlanmis rutin grafik -> Islem Analizi + General; SS yanit grafigi (reply_to) ayni konuda kalir
+        _hedefler = _rutin_hedefler(chat)
+        baslik = _analiz_ekleri(baslik)
+    _sonuc = False
+    for _hedef in _hedefler:
+        alanlar = {"chat_id": str(chat), "caption": baslik[:1024]}
+        alanlar.update({k: v for k, v in _hedef.items() if k == "message_thread_id"})
+        if reply_to:
+            alanlar["reply_to_message_id"] = str(reply_to); alanlar["allow_sending_without_reply"] = "true"
+        govde = b""
+        for k, v in alanlar.items():
+            govde += f"--{sinir}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8")
+        govde += f"--{sinir}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"{os.path.basename(yol)}\"\r\nContent-Type: image/png\r\n\r\n".encode()
+        govde += open(yol, "rb").read() + f"\r\n--{sinir}--\r\n".encode()
+        try:
+            req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendPhoto", data=govde,
+                                         headers={"Content-Type": f"multipart/form-data; boundary={sinir}"})
+            r = json.loads(urllib.request.urlopen(req, timeout=60).read().decode())
+            if r.get("ok") and _sonuc is False:
+                _sonuc = str(r["result"]["message_id"])
+        except Exception as e:
+            M.log("foto hatasi: " + M.redact(type(e).__name__ + " " + str(e))[:150], "ek_dongu")
+    return _sonuc
+
+
+def _rutin_hedefler(chat):
+    """Zamanlanmis rutin analiz hedefleri: ForexBot -> Islem Analizi + General; diger -> [{}]. (telegram_konular.rutin_hedefler)"""
     try:
-        req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendPhoto", data=govde,
-                                     headers={"Content-Type": f"multipart/form-data; boundary={sinir}"})
-        r = json.loads(urllib.request.urlopen(req, timeout=60).read().decode())
-        return str(r["result"]["message_id"]) if r.get("ok") else False
-    except Exception as e:
-        M.log("foto hatasi: " + M.redact(type(e).__name__ + " " + str(e))[:150], "ek_dongu")
-        return False
+        import telegram_konular as _TK
+        return _TK.rutin_hedefler(chat)
+    except Exception:
+        return [{}]
+
+
+def _analiz_ekleri(metin):
+    """Takvim veri gunu etiketi + ABD 10Y satiri; hata olursa metin aynen."""
+    try:
+        import telegram_konular as _TK
+        metin = _TK.etiketle(metin)
+    except Exception:
+        pass
+    try:
+        import us10y as _U
+        metin = _U.ekle(metin)
+    except Exception:
+        pass
+    return metin

@@ -288,6 +288,14 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True, konu=No
             text = _EK.ekle(text)
     except Exception:
         pass
+    try:   # ABD 10Y tahvil satiri (us10y.py) - her analizde; haber konusuna eklenmez
+        import os as _os10, sys as _sys10
+        _b10 = _os10.path.basename(_sys10.argv[0] if _sys10.argv else "").lower()
+        if konu != "haberler" and not (not konu and any(x in _b10 for x in ("haber", "news"))):
+            import us10y as _U10
+            text = _U10.ekle(text)
+    except Exception:
+        pass
     if note and NOTE.split(",")[0].lower() not in text.lower():
         text = text.rstrip() + "\n\n" + NOTE
     if dry:
@@ -300,28 +308,39 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True, konu=No
         return False
     ok, mid = True, None
     for i in range(0, len(text), 4000):
-        payload = {"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}
-        try:   # konu (forum topic): message_thread_id / protect_content - telegram_konular.py
+        _hedefler = [{}]
+        import os as _os, sys as _sys
+        _betik = _os.path.basename(_sys.argv[0] if _sys.argv else "").lower()
+        _haber_mi = konu == "haberler" or (not konu and any(x in _betik for x in ("haber", "news")))
+        try:   # konu (forum topic) hedefleri: haber -> yalniz Haberler; rutin analiz -> Islem Analizi + General - telegram_konular.py
             import telegram_konular as _TK
-            payload.update(_TK.gonderim_param(chat, which, konu))
+            _h = _TK.gonderim_hedefleri(chat, which, konu)
+            if _h is not None:
+                _hedefler = _h
+            _haber_mi = _haber_mi or (not konu and _TK._haber_betigi())
         except Exception:
             pass
-        if i == 0 and reply_to and str(reply_to).isdigit():
-            payload["reply_to_message_id"] = str(int(reply_to))
-        body = urllib.parse.urlencode(payload).encode()
-        try:
-            req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body)
-            r = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
-            ok = ok and bool(r.get("ok"))
-            try:   # giden mesaj kaydı (Haberler konusu 47 saat sonra silinir) - telegram_konular.kaydet
-                import telegram_konular as _TK2
-                _TK2.kaydet(chat, r, payload)
-            except Exception:
-                pass
-            if mid is None and r.get("ok"):
-                mid = r.get("result", {}).get("message_id")
-        except Exception as e:
-            log("telegram error: " + redact(type(e).__name__ + " " + str(e))[:150]); ok = False
+        if _haber_mi and not any(h.get("message_thread_id") for h in _hedefler):
+            _hedefler = []          # haber, Haberler konusuna yonlendirilemiyor -> General'e dusmesin, gonderme
+        for _hedef in _hedefler:
+            payload = {"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}
+            payload.update(_hedef)
+            if i == 0 and reply_to and str(reply_to).isdigit():
+                payload["reply_to_message_id"] = str(int(reply_to))
+            body = urllib.parse.urlencode(payload).encode()
+            try:
+                req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body)
+                r = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+                ok = ok and bool(r.get("ok"))
+                try:   # giden mesaj kaydı (Haberler konusu 47 saat sonra silinir) - telegram_konular.kaydet
+                    import telegram_konular as _TK2
+                    _TK2.kaydet(chat, r, payload)
+                except Exception:
+                    pass
+                if mid is None and r.get("ok"):
+                    mid = r.get("result", {}).get("message_id")
+            except Exception as e:
+                log("telegram error: " + redact(type(e).__name__ + " " + str(e))[:150]); ok = False
     if ok and mid is not None:
         return str(mid)
     return ok

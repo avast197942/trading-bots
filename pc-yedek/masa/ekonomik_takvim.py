@@ -222,13 +222,21 @@ def etiket(simdi=None, paralar=None, olaylar=None, yol=None):
         return YOK
 
 
+USTE_ISARETLER = ("⚠️ Veri saati öncesi", "⏳ Veri penceresi", "⭐⭐⭐ 3 yıldız")   # 3 yıldızlı gün / 4sa / 2sa -> EN ÜSTE
+
+
 def ekle(metin, simdi=None, **kw):
-    """Metnin sonuna boş satır + etiket ekler (zaten varsa dokunmaz). Hata olursa metni aynen döndürür."""
+    """Etiketi ekler (zaten varsa dokunmaz). 3 yıldızlı gün ve 4/2 saat pencerelerinde EN ÜSTE, diğer günlerde SONA.
+    Hata olursa metni aynen döndürür."""
     try:
         if not isinstance(metin, str) or any(i in metin for i in ISARETLER):
             return metin
         e = etiket(simdi, **kw)
-        return metin.rstrip() + "\n\n" + e if e else metin
+        if not e:
+            return metin
+        if e.startswith(USTE_ISARETLER):
+            return e + "\n\n" + metin.lstrip()
+        return metin.rstrip() + "\n\n" + e
     except Exception:
         return metin
 

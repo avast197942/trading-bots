@@ -732,13 +732,17 @@ def send(text, ch, dry, note=True):
         M.log("saatlik channel not configured (TELEGRAM_CHAT_ID); nothing sent", "tutarlilik"); return False
     import urllib.parse, urllib.request
     ok = True
+    text = _analiz_ekleri(text)
     for i in range(0, len(text), 4000):
-        body = urllib.parse.urlencode({"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}).encode()
-        try:
-            r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body), timeout=30).read().decode())
-            ok = ok and bool(r.get("ok"))
-        except Exception as e:
-            M.log("telegram error: " + M.redact(type(e).__name__ + " " + str(e))[:150], "tutarlilik"); ok = False
+        for _hedef in _rutin_hedefler(chat):
+            _p = {"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}
+            _p.update({k: v for k, v in _hedef.items() if k == "message_thread_id"})
+            body = urllib.parse.urlencode(_p).encode()
+            try:
+                r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body), timeout=30).read().decode())
+                ok = ok and bool(r.get("ok"))
+            except Exception as e:
+                M.log("telegram error: " + M.redact(type(e).__name__ + " " + str(e))[:150], "tutarlilik"); ok = False
     return ok
 
 
@@ -856,3 +860,27 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+
+
+def _rutin_hedefler(chat):
+    """Zamanlanmis rutin analiz hedefleri: ForexBot -> Islem Analizi + General; diger -> [{}]. (telegram_konular.rutin_hedefler)"""
+    try:
+        import telegram_konular as _TK
+        return _TK.rutin_hedefler(chat)
+    except Exception:
+        return [{}]
+
+
+def _analiz_ekleri(metin):
+    """Takvim veri gunu etiketi + ABD 10Y satiri; hata olursa metin aynen."""
+    try:
+        import telegram_konular as _TK
+        metin = _TK.etiketle(metin)
+    except Exception:
+        pass
+    try:
+        import us10y as _U
+        metin = _U.ekle(metin)
+    except Exception:
+        pass
+    return metin
