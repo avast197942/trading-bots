@@ -43,9 +43,23 @@ def yama_dinleyici(s):
     return None, "ÇAPA BULUNAMADI (class Bot / def kilit / def main)"
 
 
+KAYIT_EK = '''{ind}try:   # giden mesaj kaydı (Haberler konusu 47 saat sonra silinir) - telegram_konular.kaydet
+{ind}    import telegram_konular as _TK2
+{ind}    _TK2.kaydet(chat, r, payload)
+{ind}except Exception:
+{ind}    pass
+'''
+
+
 def yama_masa_lib(s):
-    if IZ in s:
+    ek_kayit = ""
+    if IZ in s and "_TK2.kaydet" in s:
         return s, "zaten var"
+    if IZ in s:   # eski yama (konu var, kayıt kancası yok): yalnızca kayıt kancasını ekle
+        m = re.search(r"^([ \t]+)ok = ok and bool\(r\.get\(\"ok\"\)\)\n", s, re.M)
+        if not m:
+            return None, "tg_send içinde 'ok = ok and bool(r.get(\"ok\"))' bulunamadı"
+        return s[:m.end()] + KAYIT_EK.format(ind=m.group(1)) + s[m.end():], "tg_send: giden mesaj kaydı kancası eklendi"
     m = re.search(r"def tg_send\(([^)]*)\):", s)
     if not m:
         return None, "tg_send bulunamadı"
@@ -64,10 +78,23 @@ def yama_masa_lib(s):
         nl = s.find("\n", j)
         blok += s[j:nl + 1]
         j = nl + 1
-    return s[:j] + TG_EK.format(ind=p.group(1)) + s[j:], "tg_send: konu parametresi + thread/protect eklendi"
+    yeni = s[:j] + TG_EK.format(ind=p.group(1)) + s[j:]
+    m2 = re.search(r"^([ \t]+)ok = ok and bool\(r\.get\(\"ok\"\)\)\n", yeni, re.M)
+    if m2:
+        yeni = yeni[:m2.end()] + KAYIT_EK.format(ind=m2.group(1)) + yeni[m2.end():]
+    return yeni, "tg_send: konu parametresi + thread/protect + giden mesaj kaydı eklendi"
 
 
-HEDEF = {"grafik_ss_telegram.py": yama_dinleyici, "islem_kontrol_telegram.py": yama_dinleyici, "masa_lib.py": yama_masa_lib}
+def yama_haber(s):
+    if 'konu="haberler"' in s:
+        return s, "zaten var"
+    yeni, n = re.subn(r'(M\.tg_send\([^\n]*?"levels")', r'\1, konu="haberler"', s)
+    if n == 0:
+        return None, 'M.tg_send(..., "levels") çağrısı bulunamadı'
+    return yeni, f'haber gönderimleri Haberler konusuna yönlendirildi ({n} çağrı)'
+
+
+HEDEF = {"grafik_ss_telegram.py": yama_dinleyici, "islem_kontrol_telegram.py": yama_dinleyici, "masa_lib.py": yama_masa_lib, "masa_news.py": yama_haber}
 
 
 def main(argv):

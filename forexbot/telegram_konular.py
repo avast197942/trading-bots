@@ -66,15 +66,21 @@ def _save(p, o):
 
 
 def ayar():
-    """{'chat': int, 'konular': {anahtar: thread_id}, 'kurucu': set, 'anonim_kurucu': bool, 'aktif': bool}"""
+    """{'chat': int, 'konular': {anahtar: thread_id}, 'kurucu': set, 'anonim_kurucu': bool, 'aktif': bool}
+    Grup: FOREXBOT_KANAL_ID -> TELEGRAM_CHAT_ID -> state/konular.json 'chat'.
+    Kurucu: KURUCU_ID -> FOREXBOT_YETKILI_ID (ilk) -> state/konular.json 'kurucu' -> state/akis_ayar.json 'yetkili' (ilk)."""
     d = _load(DOSYA, {})
-    chat = (_ids(os.environ.get("FOREXBOT_KANAL_ID")) or [d.get("chat") or 0])[0]
+    chat = (_ids(os.environ.get("FOREXBOT_KANAL_ID")) or _ids(os.environ.get("TELEGRAM_CHAT_ID")) or [d.get("chat") or 0])[0]
     k = {}
     for ad, (_, _, env) in KONULAR.items():
         v = _ids(os.environ.get(env)) or _ids((d.get("konular") or {}).get(ad))
         if v:
             k[ad] = v[0]
     kur = set(_ids(os.environ.get("KURUCU_ID")) or _ids(os.environ.get("FOREXBOT_YETKILI_ID"))[:1])
+    if not kur:
+        kur = set(_ids(",".join(str(x) for x in (d.get("kurucu") or []))))
+    if not kur:
+        kur = set(_ids(",".join(str(x) for x in (_load(os.path.join(STATE_DIR, "akis_ayar.json"), {}).get("yetkili") or [])[:1])))
     return {"chat": chat, "konular": k, "kurucu": kur, "aktif": bool(chat and k),
             "anonim_kurucu": os.environ.get("KONU_ANONIM_KURUCU", "1") != "0",
             "uye_limit": int(os.environ.get("KONU_UYE_GUNLUK", "10") or 10)}
@@ -307,3 +313,88 @@ def sar(cls):
 
     cls._tk_sarili = cls
     return cls
+
+
+# ------------------------------------------------------------------ giden mesaj kaydı + otomatik temizlik (yalnızca TEMIZLE konuları)
+GIDEN = os.path.join(STATE_DIR, "konular_giden.jsonl")
+TEMIZLE_SAAT = {"haberler": float(os.environ.get("KONU_HABER_SAAT", "47"))}   # Telegram: botlar 48 saatten eski mesajı silemez
+
+
+def kaydet(chat, yanit, payload):
+    """tg_send sonrası çağrılır: Haberler konusuna giden mesajın kimliğini state/konular_giden.jsonl'ye yazar. Asla hata vermez."""
+    try:
+        cfg = ayar()
+        tid = str(payload.get("message_thread_id") or "")
+        konu = next((ad for ad, v in cfg["konular"].items() if str(v) == tid), None)
+        if konu not in TEMIZLE_SAAT or not (yanit or {}).get("ok"):
+            return
+        mid = (yanit.get("result") or {}).get("message_id")
+        if mid:
+            with open(GIDEN, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"chat": str(chat), "mid": mid, "konu": konu, "ts": time.time()}) + "\n")
+    except Exception:
+        pass
+
+
+def temizle(token_env="TELEGRAM_BOT_TOKEN", dry=False):
+    """Süresi dolan (haberler: 47 sa) kayıtlı bot mesajlarını siler. Saatlik çalıştırılır. Sohbet / İşlem Analizi'ne dokunmaz.
+    Döner: (silinen, bekleyen, hata)."""
+    tok = (os.environ.get(token_env) or "").strip()
+    if not tok or not os.path.exists(GIDEN):
+        return 0, 0, 0
+    now = time.time()
+    kalan, silinen, hata = [], 0, 0
+    with open(GIDEN, encoding="utf-8") as f:
+        satirlar = [l for l in f if l.strip()]
+    for l in satirlar:
+        try:
+            r = json.loads(l)
+        except Exception:
+            continue
+        sure = TEMIZLE_SAAT.get(r.get("konu"))
+        yas = (now - r.get("ts", now)) / 3600
+        if sure is None:
+            continue
+        if yas < sure:
+            kalan.append(r); continue
+        if dry:
+            silinen += 1; continue
+        try:
+            y = json.loads(urllib.request.urlopen(urllib.request.Request(
+                f"https://api.telegram.org/bot{tok}/deleteMessage",
+                data=urllib.parse.urlencode({"chat_id": r["chat"], "message_id": r["mid"]}).encode()), timeout=20).read().decode())
+            ok = bool(y.get("ok"))
+        except urllib.error.HTTPError as e:
+            try:
+                ok = "not found" in json.loads(e.read().decode()).get("description", "").lower()   # zaten silinmiş
+            except Exception:
+                ok = False
+        except Exception:
+            ok = False
+        if ok:
+            silinen += 1
+        else:
+            hata += 1
+            if yas < 48:       # 48 saati geçtiyse Telegram artık sildirmez: kaydı bırak
+                kalan.append(r)
+    if not dry:
+        tmp = GIDEN + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            for r in kalan:
+                f.write(json.dumps(r) + "\n")
+        os.replace(tmp, GIDEN)
+    return silinen, len(kalan), hata
+
+
+if __name__ == "__main__":
+    import sys
+    if "--temizle" in sys.argv:
+        a, b, c = temizle(dry="--deneme" in sys.argv)
+        print(f"silinen={a} bekleyen={b} hata={c}")
+        try:
+            if M and (a or c):
+                M.log(f"temizle: silinen={a} bekleyen={b} hata={c}", "konular")
+        except Exception:
+            pass
+    else:
+        print(json.dumps({k: (sorted(v) if isinstance(v, set) else v) for k, v in ayar().items()}, ensure_ascii=False))

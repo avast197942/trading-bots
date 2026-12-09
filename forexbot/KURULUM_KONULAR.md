@@ -43,6 +43,16 @@ Son olarak GitHub'da sentiment raporunu İşlem Analizi'ne yönlendirin. Bunun i
 - Haber gönderen kod `M.tg_send(metin, "levels", konu="haberler")` ya da `telegram_konular.send_to_topic("haberler", metin)` kullanır. Dosya adında `haber` veya `news` geçen betikler kendiliğinden Haberler konusuna gider.
 - Test (çevrimdışı, gönderim yok): `python -m unittest testler.test_konular -v`
 
+## Haber akışı ve otomatik temizlik
+
+- `yama_konular.py` ayrıca `masa_news.py` içindeki haber gönderimlerini Haberler konusuna yönlendirir (`konu="haberler"`).
+- Haberler konusuna giden her mesajın kimliği `state\konular_giden.jsonl` dosyasına yazılır. Bot, kendi mesajlarını 47 saat sonra siler (Telegram, botun 48 saatten eski mesajı silmesine izin vermez). Süre `KONU_HABER_SAAT` ile değişir.
+- Silme işi saatlik zamanlanmış görevdir (kullanıcı hesabıyla):
+  `schtasks /create /f /tn "ForexBot Konu Temizle" /sc hourly /mo 1 /tr "C:\Users\ad\kaya\masa\konu_temizle.cmd"`
+- Elle deneme: `python telegram_konular.py --temizle --deneme` (silmez, sadece sayar).
+- Sohbet ve İşlem Analizi'ne dokunulmaz. İşlem Analizi için 1 hafta temizliği bot ile yapılamaz; ayrı karar bekliyor.
+- Grup ve kurucu kimliği ortam değişkeni yoksa şuradan alınır: `TELEGRAM_CHAT_ID` ve `state\akis_ayar.json` içindeki `yetkili` (ilk kimlik).
+
 ## Geri alma
 
 ```powershell

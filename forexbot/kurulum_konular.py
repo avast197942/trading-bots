@@ -86,6 +86,8 @@ def main(argv):
     if not yetki["can_delete_messages"]:
         print("UYARI: 'Mesaj silme' yetkisi yok: yanlış konuya atılan üye SS'leri silinemez, yalnızca not düşülür.")
     d["chat"] = chat
+    if cfg["kurucu"]:
+        d["kurucu"] = sorted(cfg["kurucu"])
     for ad, (isim, renk, env) in TK.KONULAR.items():
         mevcut = cfg["konular"].get(ad)
         if mevcut:
