@@ -213,6 +213,13 @@ class Bot:
             pass
 
 
+try:   # konu (forum topic) yönlendirmesi - telegram_konular.py; konu ayarı yoksa hiçbir şey değişmez
+    import telegram_konular as _TK
+    _TK.sar(Bot)
+except Exception:
+    pass
+
+
 def kilit():
     s = socket.socket(); 
     try:

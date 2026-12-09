@@ -276,7 +276,7 @@ def ff_events(days_ahead=0):
 
 
 # ------------------------------------------------------------------ telegram
-def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True):
+def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True, konu=None):
     """which: 'main' | 'levels'. Chat id is fixed per bot (cannot be redirected).
     Returns Telegram message_id (str) on success, True on dry-run, False on failure.
     reply_to: optional existing message_id to quote. Truthy return keeps older callers working."""
@@ -295,6 +295,11 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True):
     ok, mid = True, None
     for i in range(0, len(text), 4000):
         payload = {"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}
+        try:   # konu (forum topic): message_thread_id / protect_content - telegram_konular.py
+            import telegram_konular as _TK
+            payload.update(_TK.gonderim_param(chat, which, konu))
+        except Exception:
+            pass
         if i == 0 and reply_to and str(reply_to).isdigit():
             payload["reply_to_message_id"] = str(int(reply_to))
         body = urllib.parse.urlencode(payload).encode()
@@ -302,6 +307,11 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True):
             req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body)
             r = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
             ok = ok and bool(r.get("ok"))
+            try:   # giden mesaj kaydı (Haberler konusu 47 saat sonra silinir) - telegram_konular.kaydet
+                import telegram_konular as _TK2
+                _TK2.kaydet(chat, r, payload)
+            except Exception:
+                pass
             if mid is None and r.get("ok"):
                 mid = r.get("result", {}).get("message_id")
         except Exception as e:

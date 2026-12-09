@@ -269,7 +269,7 @@ def check_followups(st, dry=False, send=None):
     seen = st.get("seen") or {}
     now = M.now()
     keep, sent_n = [], 0
-    send = send or (lambda text, reply_to=None: M.tg_send(text, "levels", dry=dry, reply_to=reply_to))
+    send = send or (lambda text, reply_to=None: M.tg_send(text, "levels", konu="haberler", dry=dry, reply_to=reply_to))
     for u in lst:
         try:
             age_h = (now - datetime.fromisoformat(u["posted_ts"])).total_seconds() / 3600
@@ -405,7 +405,7 @@ def main(argv):
             title = tr.get(i) or x["title"] + " (çeviri yok)"
             x["title_tr"] = title
             apply_confirm(x, seen)
-            mid = M.tg_send(format_item(x, title), "levels", dry=dry)
+            mid = M.tg_send(format_item(x, title), "levels", konu="haberler", dry=dry)
             ok = bool(mid) and ok
             if not mid:
                 seen.pop(x.get("key"), None)   # failed send: forget it so the next run retries (no duplicates for the ones that went out)
