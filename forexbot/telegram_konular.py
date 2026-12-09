@@ -175,6 +175,61 @@ def gonderim_param(chat, which=None, konu=None):
         return {}
 
 
+def _haber_betigi():
+    import sys
+    betik = os.path.basename(sys.argv[0] if sys.argv else "").lower()
+    desen = [x.strip().lower() for x in (os.environ.get("KONU_HABER_BETIKLERI") or "haber,news").split(",") if x.strip()]
+    return bool(betik) and any(x in betik for x in desen)
+
+
+def gonderim_hedefleri(chat, which=None, konu=None):
+    """masa_lib.tg_send için hedef listesi (her öğe payload'a eklenecek ek parametreler):
+      None  -> konu sistemi bu sohbete uygulanmaz (eski davranış, tek gönderim)
+      []    -> GÖNDERME (haber, Haberler konusuna yönlendirilemiyor: General'e düşmesin)
+      [..]  -> her hedefe bir gönderim
+    Haber  -> yalnızca Haberler. Rutin analiz (ForexBot 'levels') -> İşlem Analizi + General (konusuz).
+    Ortam: KONU_GENERAL_KOPYA=0 ile General kopyası kapatılır."""
+    try:
+        cfg = ayar()
+        if not cfg["aktif"] or str(chat) != str(cfg["chat"]):
+            return None
+        haber = konu == "haberler" or (not konu and _haber_betigi())
+        if haber:
+            tid = cfg["konular"].get("haberler")
+            return [{"message_thread_id": str(tid)}] if tid else []
+        k = konu or SEND_VARSAYILAN.get(which or "")
+        if not k:
+            return None                      # ForexBot dışı hedef (ör. 'main') -> eski davranış
+        tid = cfg["konular"].get(k)
+        if not tid:
+            return None
+        p = {"message_thread_id": str(tid)}
+        if k in KORUMALI:
+            p["protect_content"] = "true"
+        hedefler = [p]
+        if k == "islem_analizi" and (os.environ.get("KONU_GENERAL_KOPYA") or "1").strip() != "0":
+            hedefler.append({})              # General (message_thread_id yok)
+        return hedefler
+    except Exception:
+        return None
+
+
+def rutin_hedefler(chat):
+    """tg_send disindaki rutin analiz gonderimleri (foto, saatlik rapor, veri takibi) icin hedef listesi:
+    ForexBot grubu -> [İşlem Analizi konusu, General]; baska sohbet / konu ayari yok -> [{}] (eski davranis)."""
+    h = gonderim_hedefleri(chat, "levels", None)
+    return h if h else [{}]
+
+
+def etiketle(metin):
+    """Ekonomik takvim veri gunu etiketi (ekonomik_takvim.ekle); hata olursa metin aynen."""
+    try:
+        import ekonomik_takvim as _EK
+        return _EK.ekle(metin)
+    except Exception:
+        return metin
+
+
 def send_to_topic(konu, text, protect=None, token_env="TELEGRAM_BOT_TOKEN", reply_to=None, dry=False):
     """Bağımsız gönderim yardımcısı (ör. haber botu): send_to_topic('haberler', metin). Döner: message_id | None."""
     cfg = ayar()
@@ -264,6 +319,12 @@ def sar(cls):
                 if isinstance(metin, str) and len(metin) >= int(os.environ.get("EKO_MIN_UZUNLUK", "80")):
                     import ekonomik_takvim as _EK
                     metin = _EK.ekle(metin)
+            except Exception:
+                pass
+            try:   # ABD 10Y tahvil satırı (us10y.py) - her analizde
+                if isinstance(metin, str) and len(metin) >= int(os.environ.get("EKO_MIN_UZUNLUK", "80")):
+                    import us10y as _U
+                    metin = _U.ekle(metin)
             except Exception:
                 pass
             return org_gonder(self, chat, metin, *a, **kw)

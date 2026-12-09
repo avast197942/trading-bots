@@ -110,7 +110,92 @@ def yama_masa_lib_tam(s):
     yeni2, d2 = yama_takvim_tg(yeni)
     if yeni2 is None:
         return None, d2
-    return yeni2, d1 + " | " + d2
+    yeni3, d3 = yama_hedefler(yeni2)
+    if yeni3 is None:
+        return None, d3
+    yeni4, d4 = yama_us10y_tg(yeni3)
+    if yeni4 is None:
+        return None, d4
+    return yeni4, d1 + " | " + d2 + " | " + d3 + " | " + d4
+
+
+HEDEF_ESKI = """{ind}payload = {{"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}}
+{ind}try:   # konu (forum topic): message_thread_id / protect_content - telegram_konular.py
+{ind}    import telegram_konular as _TK
+{ind}    payload.update(_TK.gonderim_param(chat, which, konu))
+{ind}except Exception:
+{ind}    pass
+"""
+HEDEF_YENI = """{ind}_hedefler = [{{}}]
+{ind}import os as _os, sys as _sys
+{ind}_betik = _os.path.basename(_sys.argv[0] if _sys.argv else "").lower()
+{ind}_haber_mi = konu == "haberler" or (not konu and any(x in _betik for x in ("haber", "news")))
+{ind}try:   # konu (forum topic) hedefleri: haber -> yalniz Haberler; rutin analiz -> Islem Analizi + General - telegram_konular.py
+{ind}    import telegram_konular as _TK
+{ind}    _h = _TK.gonderim_hedefleri(chat, which, konu)
+{ind}    if _h is not None:
+{ind}        _hedefler = _h
+{ind}    _haber_mi = _haber_mi or (not konu and _TK._haber_betigi())
+{ind}except Exception:
+{ind}    pass
+{ind}if _haber_mi and not any(h.get("message_thread_id") for h in _hedefler):
+{ind}    _hedefler = []          # haber, Haberler konusuna yonlendirilemiyor -> General'e dusmesin, gonderme
+{ind}for _hedef in _hedefler:
+{ind}    payload = {{"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}}
+{ind}    payload.update(_hedef)
+"""
+
+
+def _girinti(s, pos):
+    bas = s.rfind("\n", 0, pos) + 1
+    return s[bas:pos] if s[bas:pos].strip() == "" else " " * 8
+
+
+def yama_hedefler(s):
+    """tg_send gonderim dongusunu hedef listesine cevirir (govde bir seviye iceri alinir)."""
+    if "_hedefler" in s:
+        return s, "hedef listesi zaten var"
+    m = re.search(r'^([ \t]+)payload = \{"chat_id": chat, "text": text\[i:i \+ 4000\][^\n]*\n', s, re.M)
+    if not m:
+        return None, "tg_send icinde payload satiri bulunamadi"
+    ind = m.group(1)
+    # eski konu blogu
+    eski = HEDEF_ESKI.format(ind=ind)
+    if eski not in s:
+        return None, "eski konu blogu bulunamadi (beklenen bicim degismis)"
+    bas = s.index(eski)
+    son = bas + len(eski)
+    # dongu govdesinin sonu: 'except Exception as e:' blogu dahil, sonraki 'if ok and mid' satirina kadar
+    bitis_m = re.compile(r"^" + ind[:-4] + r"if ok and mid is not None:", re.M).search(s, son)
+    if not bitis_m:
+        return None, "dongu sonu bulunamadi"
+    govde = s[son:bitis_m.start()]
+    yeni_govde = "".join(("    " + ln if ln.strip() else ln) for ln in govde.splitlines(True))
+    return s[:bas] + HEDEF_YENI.format(ind=ind) + yeni_govde + s[bitis_m.start():], "tg_send: hedef listesi (haber->Haberler, analiz->Islem Analizi+General) eklendi"
+
+
+US10Y_EK = """{ind}try:   # ABD 10Y tahvil satiri (us10y.py) - her analizde; haber konusuna eklenmez
+{ind}    import os as _os10, sys as _sys10
+{ind}    _b10 = _os10.path.basename(_sys10.argv[0] if _sys10.argv else "").lower()
+{ind}    if konu != "haberler" and not (not konu and any(x in _b10 for x in ("haber", "news"))):
+{ind}        import us10y as _U10
+{ind}        text = _U10.ekle(text)
+{ind}except Exception:
+{ind}    pass
+"""
+
+
+def yama_us10y_tg(s):
+    if "import us10y" in s:
+        return s, "10Y kancasi zaten var"
+    m = re.search(r"^([ \t]+)if note and NOTE\b[^\n]*\n", s, re.M)
+    if not m:
+        return None, "tg_send icinde 'if note and NOTE' satiri bulunamadi"
+    # takvim kancasinin ardina (varsa) ekle: once takvim etiketi, sonra 10Y satiri
+    t = re.search(r"^([ \t]+)try:   # ekonomik takvim veri g.n. etiketi.*?^\1    pass\n", s, re.M | re.S)
+    pos = t.end() if t else m.start()
+    ind = m.group(1)
+    return s[:pos] + US10Y_EK.format(ind=ind) + s[pos:], "tg_send: ABD 10Y satiri eklendi"
 
 
 def yama_haber(s):

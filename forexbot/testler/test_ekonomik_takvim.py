@@ -151,7 +151,8 @@ class Ekle(unittest.TestCase):
         EK.olaylar_al = lambda *a, **k: (EV, "test")
         try:
             s = EK.ekle("Rapor metni", simdi=datetime.fromisoformat("2026-12-09T09:00"))
-            self.assertTrue(s.startswith("Rapor metni\n\n⭐⭐⭐"))
+            self.assertTrue(s.startswith("⭐⭐⭐ 3 yıldız veri günü:"), s)
+            self.assertTrue(s.endswith("Rapor metni"))
             self.assertEqual(EK.ekle(s, simdi=datetime.fromisoformat("2026-12-09T09:00")), s)
         finally:
             EK.olaylar_al = o
@@ -188,7 +189,7 @@ class Baglanti(unittest.TestCase):
         finally:
             EK.olaylar_al = o
         self.assertEqual(gidenler[0], "Kısa not")
-        self.assertTrue(all(g.rstrip().endswith("(veri günü bilinmiyor)") for g in gidenler[1:]))
+        self.assertTrue(all("(veri günü bilinmiyor)" in g for g in gidenler[1:]))
         self.assertEqual(gidenler[1].count("📅"), 1)
 
     def test_masa_lib_yamasi(self):

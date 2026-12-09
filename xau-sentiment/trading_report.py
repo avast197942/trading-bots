@@ -31,6 +31,10 @@ try:
 except Exception:
     EK = None
 try:
+    import us10y as U10  # forexbot/us10y.py (Yahoo ^TNX -> ABD 10Y satiri)
+except Exception:
+    U10 = None
+try:
     import sentiment_nas as SN  # forexbot/sentiment_nas.py (NAS100 aggregate + OANDA zon placeholder)
 except Exception:
     SN = None
@@ -752,6 +756,8 @@ def send_telegram(text, photo=None):
     photos = [photo] if isinstance(photo, str) else list(photo or [])
     """Grafik (sendPhoto) + metin raporu (sendMessage). Token/chat ortamdan veya telegram.env'den."""
     load_telegram_env()
+    if U10 is not None:  # ABD 10Y tahvil satiri (her analizde)
+        text = U10.ekle(text)
     if EK is not None:   # her giden mesaja veri gunu etiketi (gonderim aninda, Istanbul saati)
         text = EK.ekle(text)
     tok = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
@@ -768,25 +774,30 @@ def send_telegram(text, photo=None):
         ek["message_thread_id"] = thread
         if (os.environ.get("TELEGRAM_PROTECT") or "1").strip() != "0":
             ek["protect_content"] = "true"
-    for ph in photos:
-        if ph and os.path.isfile(ph):
-            data = Path(ph).read_bytes()
-            cap = ("NAS100" if "nas" in os.path.basename(ph).lower() else "XAUUSD") + " — long/short yoğunlaşma (OANDA pozisyonları)"
-            if EK is not None:
-                cap = EK.ekle(cap)
-            _tg_multipart(
-                tok, "sendPhoto",
-                {"chat_id": chat, "caption": cap, **ek},
-                {"photo": (os.path.basename(ph), data, "image/png")},
-            )
-    for i in range(0, len(text), 4000):
-        payload = urllib.parse.urlencode({
-            "chat_id": chat,
-            "text": text[i:i + 4000],
-            "disable_web_page_preview": "true",
-            **ek,
-        }).encode()
-        http(f"https://api.telegram.org/bot{tok}/sendMessage", payload)
+    # Rutin analiz: İşlem Analizi konusu + General (konusuz kopya). KONU_GENERAL_KOPYA=0 -> yalnızca İşlem Analizi.
+    hedefler = [ek]
+    if ek and (os.environ.get("KONU_GENERAL_KOPYA") or "1").strip() != "0":
+        hedefler.append({})
+    for hedef in hedefler:
+        for ph in photos:
+            if ph and os.path.isfile(ph):
+                data = Path(ph).read_bytes()
+                cap = ("NAS100" if "nas" in os.path.basename(ph).lower() else "XAUUSD") + " — long/short yoğunlaşma (OANDA pozisyonları)"
+                if EK is not None:
+                    cap = EK.ekle(cap)
+                _tg_multipart(
+                    tok, "sendPhoto",
+                    {"chat_id": chat, "caption": cap, **hedef},
+                    {"photo": (os.path.basename(ph), data, "image/png")},
+                )
+        for i in range(0, len(text), 4000):
+            payload = urllib.parse.urlencode({
+                "chat_id": chat,
+                "text": text[i:i + 4000],
+                "disable_web_page_preview": "true",
+                **hedef,
+            }).encode()
+            http(f"https://api.telegram.org/bot{tok}/sendMessage", payload)
 
 
 def main():
