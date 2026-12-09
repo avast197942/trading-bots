@@ -1,7 +1,7 @@
 """📊 Grafik SS Analiz Botu - Telegram dinleyici (26.11.2026; t209u/t210u). Uzun yoklama / getUpdates; yalnızca standart kütüphane; Grok kotası 0.
 Bot: TELEGRAM_BOT_TOKEN (@avast1979bot = ForexBot (levels2) yayın botu, ForexBot grubunda yönetici). Bu token ile getUpdates çağıran BAŞKA süreç YOK
-(masa_lib/akis yalnızca sendMessage/sendPhoto yapar; webhook yok - 26.11.2026 kontrol edildi). Futbol (@grokfutbolanalizbot) ve İşlem Kontrol
-(@Forexbizimisimizbot) botlarından tamamen ayrı token -> çakışma/409 yok, onların akışı değişmez.
+(masa_lib/akis yalnızca sendMessage/sendPhoto yapar; webhook yok - 26.11.2026 kontrol edildi). İşlem Kontrol
+(@Forexbizimisimizbot) botundan tamamen ayrı token -> çakışma/409 yok, onun akışı değişmez.
 Çalışma:
   - ForexBot grubu (-1004294339593, birincil): yetkili (Mehmet Bey / ayar 'yetkili' / grup yöneticisi) grafik resmi atınca, başlık şart değil.
     Başlığa ufuk yazın: '2h' -> 30m grafikle, '4h' -> 4h, '1D' -> günlük. Yanıt aynı gruba, resme yanıt (reply) olarak.

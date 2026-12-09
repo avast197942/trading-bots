@@ -23,7 +23,7 @@ Bot karnesi + sanal işlem defteri (19.11): masa_defter.py (sanal pozisyonlar, e
 - Dosyalar: masa\grafik_ss_telegram.py, masa\grafik_tf.py, masa\grafik_ss_calistir.cmd, masa\grafik_ss_gizli.vbs. Log: masa\grafik_ss.log, masa\logs\grafik_ss_telegram.out. Heartbeat: masa\state\heartbeat_grafik_ss.txt.
 - Kuru test: `uv run --python 3.11 --no-project --with tzdata grafik_ss_telegram.py --test-foto resim.png --not "4h"` (Telegram'a bir şey göndermez).
 - Durdurmak: `schtasks /end /tn "Grafik SS Analiz Botu"` ve `schtasks /change /tn "Grafik SS Analiz Botu" /disable`. Yedek: C:\Users\ad\kaya\yedek_grafik_20261126\
-- Futbol botu ve İşlem Kontrol Botu'ndan ayrı token kullanır; onların akışı değişmedi.
+- İşlem Kontrol Botu'ndan ayrı token kullanır; onun akışı değişmedi.
 
 ## 🧭 Ek botlar: senaryo, takvim uyarısı, COT, long/short yoğunlaşma (27.11.2026)
 | Bot / ek | Ne zaman | Ne yapar | Nerede |
