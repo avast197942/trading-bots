@@ -36,3 +36,9 @@ Sonra PC'yi bir kez yeniden başlatıp kontrol edin:
 1. PC'de: `yedekle_pc_dosyalari.ps1` çalıştırın. Çıktı `%TEMP%\pc-yedek-<zaman>.zip` olur.
 2. Zip, Grok Bot ile kutuya alınır (CopyToBox).
 3. Kutuda zip açılır ve `trading-bots/pc-yedek/masa/` altına konur. Tekrar gizli bilgi taraması yapılır, sonra commit ve push yapılır.
+
+## PC'de kurulan hâli (09.12.2026)
+
+Uzaktan erişimde yönetici yetkisi yok (UAC). Bu yüzden görevler SYSTEM yerine **kullanıcı `ad`** olarak, "yalnızca oturum açıkken" çalışacak şekilde kuruldu.
+Otomatik oturum açma kurulursa bu sorun olmaz. SYSTEM olarak kurmak için: yönetici PowerShell'de `hepsini_kur.ps1`.
+Yedekte `test_masa_news.py` yok: içinde anahtar benzeri bir değer var.
