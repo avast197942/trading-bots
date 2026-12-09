@@ -29,4 +29,6 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Konu (forum topic) kimliği; secret tanımlı değilse boş -> eski davranış. Tanımlıysa mesajlar korumalı (protect_content).
+          TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: python trading_report.py --manual manual_input.json --chart xauusd_zones.png --out report.txt --send

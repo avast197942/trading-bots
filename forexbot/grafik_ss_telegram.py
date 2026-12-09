@@ -189,6 +189,13 @@ class Bot(IKT.Bot):
         log(f"analiz yanıtlandı (sohbet {chat}, {len(cevap)} karakter, {time.time() - t0:.0f} sn)")
 
 
+try:   # konu (forum topic) yönlendirmesi - telegram_konular.py; konu ayarı yoksa hiçbir şey değişmez
+    import telegram_konular as _TK
+    _TK.sar(Bot)
+except Exception:
+    pass
+
+
 def kilit():
     s = socket.socket()
     try:

@@ -755,13 +755,20 @@ def send_telegram(text, photo=None):
             "TELEGRAM_BOT_TOKEN ve TELEGRAM_CHAT_ID (veya FOREXBOT_KANAL_ID) gerekli. "
             "Depoda bot token yok; değerleri ortama verin. Gönderim yapılmadı."
         )
+    # Forum konusu (ör. ForexBot > 📊 İşlem Analizi): TELEGRAM_THREAD_ID boşsa eski davranış (General / normal grup)
+    ek = {}
+    thread = (os.environ.get("TELEGRAM_THREAD_ID") or "").strip()
+    if thread.isdigit():
+        ek["message_thread_id"] = thread
+        if (os.environ.get("TELEGRAM_PROTECT") or "1").strip() != "0":
+            ek["protect_content"] = "true"
     for ph in photos:
         if ph and os.path.isfile(ph):
             data = Path(ph).read_bytes()
             cap = ("NAS100" if "nas" in os.path.basename(ph).lower() else "XAUUSD") + " — long/short yoğunlaşma (OANDA pozisyonları)"
             _tg_multipart(
                 tok, "sendPhoto",
-                {"chat_id": chat, "caption": cap},
+                {"chat_id": chat, "caption": cap, **ek},
                 {"photo": (os.path.basename(ph), data, "image/png")},
             )
     for i in range(0, len(text), 4000):
@@ -769,6 +776,7 @@ def send_telegram(text, photo=None):
             "chat_id": chat,
             "text": text[i:i + 4000],
             "disable_web_page_preview": "true",
+            **ek,
         }).encode()
         http(f"https://api.telegram.org/bot{tok}/sendMessage", payload)
 

@@ -295,7 +295,7 @@ def ff_events(days_ahead=0):
 
 
 # ------------------------------------------------------------------ telegram
-def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True):
+def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True, konu=None):
     """which: 'main' | 'levels'. Chat id is fixed per bot (cannot be redirected).
     Returns Telegram message_id (str) on success, True on dry-run, False on failure.
     reply_to: optional existing message_id to quote. Truthy return keeps older callers working."""
@@ -314,6 +314,11 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True):
     ok, mid = True, None
     for i in range(0, len(text), 4000):
         payload = {"chat_id": chat, "text": text[i:i + 4000], "disable_web_page_preview": "true"}
+        try:   # konu (forum topic): message_thread_id / protect_content - telegram_konular.py
+            import telegram_konular as _TK
+            payload.update(_TK.gonderim_param(chat, which, konu))
+        except Exception:
+            pass
         if i == 0 and reply_to and str(reply_to).isdigit():
             payload["reply_to_message_id"] = str(int(reply_to))
         body = urllib.parse.urlencode(payload).encode()
