@@ -40,14 +40,14 @@ if ($Kaldir) {
 $hedef = Join-Path $PSScriptRoot 'autologon'
 $zip = Join-Path $hedef 'AutoLogon.zip'
 New-Item -ItemType Directory -Force -Path $hedef | Out-Null
-$exe = Get-ChildItem -Path $hedef -Filter 'Autologon*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+$exe = Get-ChildItem -Path $hedef -Filter 'Autologon64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $exe) {
     Write-Host "Indiriliyor: Sysinternals AutoLogon ..."
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -UseBasicParsing -Uri 'https://download.sysinternals.com/files/AutoLogon.zip' -OutFile $zip
     Expand-Archive -Path $zip -DestinationPath $hedef -Force
     Remove-Item $zip -Force
-    $exe = Get-ChildItem -Path $hedef -Filter 'Autologon*.exe' | Where-Object { $_.Name -notmatch '64a' } | Select-Object -First 1
+    $exe = Get-ChildItem -Path $hedef -Filter 'Autologon64.exe' | Select-Object -First 1
 }
 if (-not $exe) { Write-Host "HATA: Autologon.exe bulunamadi." -ForegroundColor Red; exit 3 }
 $imza = Get-AuthenticodeSignature $exe.FullName
