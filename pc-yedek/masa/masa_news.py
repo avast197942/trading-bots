@@ -1,5 +1,5 @@
 """Haber botu PC sürümü (2026-11-18 14:20 itibarıyla forexbot/levels2 kanalı -1004294339593; ana gruba artık gitmez): ücretsiz RSS (feeds.txt, RSSHub gerekmez) + anahtar kelime süzgeci (keywords.txt: [include]/[exclude]/[priority]).
-Yalnız XAU, US100, EURUSD, BTC ile ilgili başlıklar. Zamanlanmış görev 'Masa Haber 5dk' her 5 dakikada --always ile çalışır (gün boyu; yalnız levels2 kanalına gider). --always olmadan eski 3★ pencere kontrolü durur (verinin 15 dk öncesi - 45 dk sonrası). Yeni haber yoksa mesaj atmaz.
+Yalnız XAU, US100, EURUSD, BTC ile ilgili başlıklar. Zamanlanmış görev 'Masa Haber 5dk' her 2 dakikada --always ile çalışır (gün boyu; yalnız levels2 kanalına gider). --always olmadan eski 3★ pencere kontrolü durur (verinin 15 dk öncesi - 45 dk sonrası). Yeni haber yoksa mesaj atmaz.
 Başlık Türkçeye ücretsiz modelle çevrilir (rakam koruması var; çeviri alınamazsa İngilizce başlık gider). Teyit etiketi yapay zekâ kullanmaz: birden fazla bağımsız kaynakta aynı haber '✅ teyitli', Fed/ECB/Hazine '🏛 resmi kaynak', tek kaynak veya söylenti dili '⚠️ teyitsiz'. Tek kaynaklı önemli haber sonradan teyit edilirse orijinal mesaja '✅ Teyit edildi' yanıtı gider.
 Kullanım: masa_news.py [--dry-run] [--seed] [--always]
 --seed: mevcut haberleri 'görüldü' işaretler, göndermez (ilk kurulumda spam olmasın diye bir kez çalıştırın)."""

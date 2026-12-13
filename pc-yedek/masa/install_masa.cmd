@@ -4,7 +4,7 @@ rem Tum gorevler "Masa ..." adiyla kurulur. Kaldirmak icin: install_masa.cmd rem
 setlocal
 set R=%USERPROFILE%\kaya\masa\masa_run.cmd
 if /i "%1"=="remove" goto remove
-schtasks /create /f /tn "Masa Haber 5dk" /sc minute /mo 5  /tr "\"%R%\" masa_news --always"
+schtasks /create /f /tn "Masa Haber 5dk" /sc minute /mo 2  /tr "\"%R%\" masa_news --always"
 schtasks /create /f /tn "Masa Veri Notlari"   /sc minute /mo 5  /tr "\"%R%\" masa_data"
 schtasks /create /f /tn "Masa Hareket"        /sc minute /mo 5  /tr "\"%R%\" masa_move"
 schtasks /create /f /tn "Masa Alarm"          /sc minute /mo 5  /tr "\"%R%\" masa_alarm"
