@@ -1,0 +1,36 @@
+name: ForexBot bot durdu uyarisi
+
+# Ucretsiz. PC'deki "ForexBot Heartbeat" gorevi 5 dk'da bir gizli gist'e sinyal yazar; bu is sinyali kontrol eder.
+# Sinyal 20 dk'dan eskiyse kurucuya (680205596) bir kez uyari, geri gelince bir kez "tekrar calisiyor".
+# Ilk sinyal hic gelmediyse (PC kurulumu yapilmadan) hicbir mesaj gitmez.
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+    inputs:
+      gonder:
+        description: "Telegram'a gonder (kapaliysa yalnizca kontrol eder, mesaj atmaz)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot-durdu-uyarisi
+  cancel-in-progress: false
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sinyali kontrol et
+        env:
+          HEARTBEAT_GH_TOKEN: ${{ secrets.HEARTBEAT_GH_TOKEN }}
+          HEARTBEAT_GIST_ID: ${{ vars.HEARTBEAT_GIST_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GONDER: ${{ github.event_name == 'schedule' || inputs.gonder }}
+        run: |
+          if [ "$GONDER" = "true" ]; then python heartbeat/kontrol.py --gonder; else python heartbeat/kontrol.py; fi

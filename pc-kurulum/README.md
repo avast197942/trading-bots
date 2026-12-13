@@ -42,3 +42,10 @@ Sonra PC'yi bir kez yeniden başlatıp kontrol edin:
 Uzaktan erişimde yönetici yetkisi yok (UAC). Bu yüzden görevler SYSTEM yerine **kullanıcı `ad`** olarak, "yalnızca oturum açıkken" çalışacak şekilde kuruldu.
 Otomatik oturum açma kurulursa bu sorun olmaz. SYSTEM olarak kurmak için: yönetici PowerShell'de `hepsini_kur.ps1`.
 Yedekte `test_masa_news.py` yok: içinde anahtar benzeri bir değer var.
+
+## Bot durdu uyarısı (13.12.2026)
+
+`heartbeat/heartbeat_kur.ps1` (yönetici gerekmez): `%USERPROFILE%\kaya\heartbeat\` altına kopyalar, **ForexBot Heartbeat** görevini 5 dk'da bir kurar.
+Görev haber akışı (`logs\masa_news.out`, ≤10 dk) ve SS dinleyici (`state\heartbeat_grafik_ss.txt`, ≤15 dk) sağlıklıysa gizli gist'e sinyal yazar.
+GitHub Actions `ForexBot bot durdu uyarisi` 10 dk'da bir bakar; sinyal 20 dk'dan eskiyse kurucuya bir kez uyarı, geri gelince bir kez "tekrar çalışıyor" gönderir.
+İlk sinyal gelmeden uyarı vermez. `hepsini_kur.ps1` bunu da kurar. Kaldırma: `heartbeat_kur.ps1 -Kaldir`.
