@@ -16,7 +16,9 @@ rem Beklenen yon notu (ana grup): her sabah 10:00 TSI, 15 dk arayla 11:00e kadar
 schtasks /create /f /tn "Masa Beklenen Yon"   /sc daily /st 10:00 /ri 15 /du 01:00 /tr "\"%R%\" masa_yon"
 rem Haftalik bot karnesi: cuma 23:30 TSI (23:15 gunluk analizden sonra); PC gec acilirsa cumartesi 02:00ye kadar tekrar dener, haftada bir kez gonderir
 schtasks /create /f /tn "Masa Haftalik Karne" /sc weekly /d FRI /st 23:30 /ri 15 /du 02:00 /tr "\"%R%\" masa_karne"
+rem Dunya Ekonomik Takvim (ForexBot grubu konusu): 15 dk, 08:30 gunluk + pazartesi haftalik + 3* oncesi/sonrasi (dunya_takvim_calistir.cmd)
+schtasks /create /f /tn "Masa Dunya Takvim"  /sc minute /mo 15 /tr "\"%USERPROFILE%\kaya\masa\dunya_takvim_calistir.cmd\""
 schtasks /query /fo list | findstr /b /c:"TaskName:" | findstr /c:"Masa"
 goto :eof
 :remove
-for %%T in ("Masa Haber 5dk" "Masa Veri Notlari" "Masa Hareket" "Masa Alarm" "Masa Sabah Listesi" "Masa Forexbot" "Masa Tutarlilik" "Masa Beklenen Yon" "Masa Haftalik Karne") do schtasks /delete /f /tn %%T
+for %%T in ("Masa Haber 5dk" "Masa Veri Notlari" "Masa Hareket" "Masa Alarm" "Masa Sabah Listesi" "Masa Forexbot" "Masa Tutarlilik" "Masa Beklenen Yon" "Masa Haftalik Karne" "Masa Dunya Takvim") do schtasks /delete /f /tn %%T

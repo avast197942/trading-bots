@@ -39,3 +39,12 @@ Bot karnesi + sanal işlem defteri (19.11): masa_defter.py (sanal pozisyonlar, e
 - Kuru test (göndermez): `ek_calistir.cmd --dry-run --zorla takvim` / `--zorla cot` / `--zorla ozet`.
 - Durdurmak: `schtasks /change /tn "Masa Ek Takvim COT Yogunlasma" /disable` (SS ekini kaldırmak için grafik_ss_telegram.py.bak-20261127 geri konur). Yedekler: *.bak-20261127.
 - Emir yok, Grok kotası yok, para harcamaz.
+
+## 🌍 Dünya Ekonomik Takvim konusu (13.12.2026)
+| Bot | Ne zaman | Ne yapar | Nerede |
+|---|---|---|---|
+| **Dünya Takvim** | Görev 'Masa Dunya Takvim', 15 dk'da bir (dunya_takvim_calistir.cmd) | Tüm dünya 3★/2★ verileri, 2-3 kaynak teyitli beklenti, Ons/EURUSD/USDJPY/US100 senaryoları + ajan oylaması, veri sonrası sonuç, 3★ günü Long/Short likidite PDF'i | ForexBot grubu -> "🌍 Dünya Ekonomik Takvim" konusu (bot ilk çalışmada açar, kapalı konu) |
+- Kurulum (yalnız bu görev): dunya_takvim_kur.cmd (kaldırma: dunya_takvim_kur.cmd remove). install_masa.cmd de bu görevi içerir.
+- Dosyalar: masa\dunya_takvim.py, masa\dunya_takvim_pdf.py, masa\dunya_takvim_calistir.cmd (uv --with fpdf2). Karar verici: masa\akis_birlestirici.py (bilgi satırı).
+- Kuru test: dunya_takvim_calistir.cmd --dry-run --gunluk --cikti ornek (Telegram'a göndermez; çıktı logs\dunya_takvim.out ve ornek\).
+- State: state\dunya_takvim_karar.json (ajanlar), state\dunya_takvim_durum.json (gönderilenler), state\dunya_takvim_onbellek.json.

@@ -93,6 +93,8 @@ def main():
     gun_R, kayip = defter_bugun()
     dur = gun_R <= a["gunluk_zarar_R"] or kayip >= a["kayip_serisi"]
     onceki = A.oku("akis_sinyal.json").get("sinyal", {})
+    dtk = A.oku("dunya_takvim_karar.json")   # 🌍 dunya_takvim.py (takvim ajanı) senaryo/oylama özeti: YALNIZ BİLGİ, karar mantığı değişmez
+    dtk = dtk.get("sembol_ozet", {}) if time.time() - dtk.get("epoch", 0) < 26 * 3600 else {}
     out, calls, satir = {}, [], []
     for sym in SYMS:
         r = res.get(sym) or {}
@@ -109,6 +111,8 @@ def main():
         info = {"akis": F, "akis_seans": round(Fw, 2), "akis_neden": (fl or {}).get("neden", []), "akis_taze": taze[b], "teknik": kar,
                 "teknik_yon": T, "bias": r.get("bias"), "son": last, "baglam": bg.get("yon", 0), "rejim": rejim, "seans": seans_ad,
                 "destek": sup, "direnc": res_, "igne": A.igne_ozet(r.get("zones"))}
+        if dtk.get(sym):
+            info["dunya_takvim"] = dtk[sym]
         if T == 0:
             info.update(durum="sinyal yok", guven=None, not_="akış güçlü, teknik teyit bekleniyor" if abs(Fw) >= 2 else "")
             out[sym] = info; continue
@@ -186,6 +190,12 @@ def main():
     yk = A.yaklasan(None, 6, evs)
     if yk:
         L += ["", "⏰ Yaklaşan 3★: " + "; ".join(f"{e['dt']:%H:%M} {e['cur']} {e['title']}" for e in yk[:4])]
+    dts = [(s_, v) for s_, v in dtk.items() if s_ in SYMS and -1800 <= v.get("t", 0) - time.time() <= 24 * 3600]
+    if dts:
+        L.append("🌍 Takvim ajanı: " + "; ".join(
+            f"{s_} {v.get('saat_tsi', '')} {v.get('olay', '')} → beklenti yönü "
+            + ("⬆️" if (v.get("beklenti_yonu") or 0) > 0 else "⬇️" if (v.get("beklenti_yonu") or 0) < 0 else "➖")
+            + f" ({v.get('ajan_karari') or '-'})" for s_, v in dts[:4]))
     bc = (bag.get("egilim") or {})
     L += ["", "Bağlam (haftalık/günlük): " + "; ".join(f"{s} {'+' if v['yon'] > 0 else '−' if v['yon'] < 0 else '0'}" for s, v in bc.items() if s in SYMS),
           f"Risk: işlem başı %{a['risk_pct']:g}; günlük sanal {gun_R:+.2f}R".replace(".", ",") + (" — YENİ SİNYAL DURDU" if dur else ""),

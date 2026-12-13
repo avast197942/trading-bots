@@ -21,6 +21,7 @@ Telegram için kural bazlı piyasa seviyesi ve grafik analizi botu. Parite, emti
 | `heatmap_pumpglass.py` | PumpGlass QQQUSDT / XAUUSDT liquidation heatmap yardımcısı (liquidation + order book + whale entry). Ücretsiz, login yok. |
 | `heatmap_coinperps.py` | Coinperps XAU liquidation heatmap yardımcısı (Binance+Bybit+OKX). Ücretsiz, login yok. |
 | `heatmap_aggregator.py` | PumpGlass + Coinperps + Coinfuty + mevcut kaynaklardan ortalama Long/Short ve 1D/4H muhtemel iğne tahmini. |
+| `dunya_takvim.py`, `dunya_takvim_pdf.py` | 🌍 Dünya Ekonomik Takvim konusu: tüm dünyanın 3★/2★ verileri, beklentilerin 5 ücretsiz kaynaktan çapraz teyidi (2★ ≥2, 3★ ≥3 kaynak), Ons/EURUSD/USDJPY/US100 senaryoları, kontrol ajanı oylaması (karar verici akis_birlestirici okur), veri sonrası sonuç ve 3★ günlerinde Long/Short likidite PDF'i. |
 | `free_llm.py` | Ücretsiz modeller arasında sıralı yedekli yorum üretimi (Gemini, OpenRouter, Groq, yerel LiteLLM). |
 
 Veri kaynakları ücretsizdir. Alınamayan veri uydurulmaz, "alınamadı" yazılır. Saatler Türkiye saatidir (TSİ, Europe/Istanbul).
@@ -82,3 +83,24 @@ Windows'ta kod, ortamda bulamadığı anahtarları kullanıcı ortam değişkenl
 - Altın ve US100 vadeli fiyattır; spot/nakit fiyattan farklı olabilir.
 - Yahoo, Hyperliquid veya ForexFactory erişilemezse ilgili satır "alınamadı" olur.
 - Görselden okunan veriler hata içerebilir; analizden önce grafiği kontrol edin.
+
+## 🌍 Dünya Ekonomik Takvim konusu (13.12.2026)
+
+ForexBot grubunda ayrı bir konu sayfası ("🌍 Dünya Ekonomik Takvim"). Bot konuyu ilk çalışmada kendisi açar (createForumTopic), kimliği
+state/konular.json -> konular.dunya_takvim içine yazar ve konuyu kapatır (yalnız yöneticiler yazar). Haber akışı bu konuya gitmez.
+
+- Kaynaklar (ücretsiz, anahtarsız): ForexFactory (JSON/XML), FXStreet takvim API, FXEmpire takvim API, Nasdaq ekonomik takvim API,
+  Myfxbook takvim RSS. Investing.com, Myfxbook sayfası, Babypips 403 (bot koruması); TradingEconomics misafir hesabı kapandı.
+- Teyit: 2★ için en az 2, 3★ için en az 3 kaynakta beklenti. Az ise "⚠️ teyit yetersiz (N kaynak)"; kaynaklar farklıysa "⚠️ farklı".
+  Rakam uydurulmaz: beklenti yalnız kaynaklardaki değerlerin ortancasıdır.
+- 🎯 Doğrudan etki: USD -> Ons, EURUSD, USDJPY, US100; EUR -> EURUSD; JPY -> USDJPY.
+- Senaryolar: beklentiye uygun / yüksek / düşük / sabit kalırsa -> yükseliş / düşüş / nötr + Long / Short / İşlem yok.
+  Kurallar kodda YON_KURALLARI metninde (para birimi gücü, getiri, risk iştahı).
+- Kontrol ajanları: akış ajanı (akis_fx / akis_emtia / akis_endeks), bağlam ajanı (akis_baglam), faiz ajanı (faiz_bot), rejim
+  beklenti yönünü oylar. Sonuç state/dunya_takvim_karar.json; karar verici akis_birlestirici.py bunu bilgi satırı olarak gösterir.
+  Mevcut 3★ işlem kuralları değişmedi.
+- PDF: 3★ günlerinde etkilenen enstrümanlar için yalnız Long / Short likidite (iğne) bölgeleri (FXSSI OANDA defteri + Titan FX). Veri yoksa "veri yok".
+- Zamanlama: dunya_takvim.py --oto 15 dk'da bir: hafta içi 08:30 günlük, pazartesi 08:00 haftalık, 3★ 🎯 veriden 45-75 dk önce
+  güncelleme + PDF, açıklandıktan 5-120 dk sonra sonuç (ilk piyasa tepkisi dahil).
+- Deneme (Telegram'a göndermez): python dunya_takvim.py --dry-run --gunluk --cikti ornek/ ; python dunya_takvim.py --kaynak-test
+- Test: python -m unittest testler.test_dunya_takvim -v
