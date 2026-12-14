@@ -1,0 +1,407 @@
+# Desk news-bot keywords. Editable. Sections: [include], [exclude], [priority]
+# Scope: ONLY XAU, US100, EURUSD, BTC. Do not add XAG, US30, ETH or DXY tags.
+# include line: pattern | TAG,TAG
+# Patterns are case-insensitive. Short tokens use word boundaries automatically.
+# Official Fed/ECB feed items are also tagged in code (with operational-noise filters).
+
+[include]
+# ----- Fed / US rates (all four) -----
+fed | XAU,US100,EURUSD,BTC
+fomc | XAU,US100,EURUSD,BTC
+federal reserve | XAU,US100,EURUSD,BTC
+powell | XAU,US100,EURUSD,BTC
+waller | XAU,US100,EURUSD,BTC
+kugler | XAU,US100,EURUSD,BTC
+bowman | XAU,US100,EURUSD,BTC
+philip jefferson | XAU,US100,EURUSD,BTC
+lisa cook | XAU,US100,EURUSD,BTC
+goolsbee | XAU,US100,EURUSD,BTC
+barkin | XAU,US100,EURUSD,BTC
+bostic | XAU,US100,EURUSD,BTC
+john williams | XAU,US100,EURUSD,BTC
+kashkari | XAU,US100,EURUSD,BTC
+boston fed | XAU,US100,EURUSD,BTC
+rate decision | XAU,US100,EURUSD,BTC
+interest rate | XAU,US100,EURUSD,BTC
+rate hike | XAU,US100,EURUSD,BTC
+rate cut | XAU,US100,EURUSD,BTC
+fed funds | XAU,US100,EURUSD,BTC
+dot plot | XAU,US100,EURUSD,BTC
+quantitative tightening | XAU,US100,EURUSD,BTC
+quantitative easing | XAU,US100,EURUSD,BTC
+balance sheet | XAU,US100,EURUSD,BTC
+hawkish | XAU,US100,EURUSD,BTC
+dovish | XAU,US100,EURUSD,BTC
+higher for longer | XAU,US100,EURUSD,BTC
+
+# ----- ECB / euro -----
+ecb | EURUSD,XAU
+lagarde | EURUSD,XAU
+christine lagarde | EURUSD,XAU
+schnabel | EURUSD,XAU
+de guindos | EURUSD,XAU
+cipollone | EURUSD,XAU
+philip lane | EURUSD,XAU
+pepp | EURUSD,XAU
+tltr | EURUSD,XAU
+deposit rate | EURUSD,XAU
+eurusd | EURUSD
+eur/usd | EURUSD
+euro zone | EURUSD
+eurozone | EURUSD
+euro area | EURUSD
+
+# ----- US data -----
+cpi | XAU,US100,EURUSD,BTC
+consumer price | XAU,US100,EURUSD,BTC
+ppi | XAU,US100,EURUSD,BTC
+producer price | XAU,US100,EURUSD,BTC
+nfp | XAU,US100,EURUSD,BTC
+nonfarm | XAU,US100,EURUSD,BTC
+non-farm | XAU,US100,EURUSD,BTC
+payrolls | XAU,US100,EURUSD,BTC
+pce | XAU,US100,EURUSD,BTC
+gdp | XAU,US100,EURUSD,BTC
+retail sales | XAU,US100,EURUSD,BTC
+ism | XAU,US100,EURUSD,BTC
+jobless claims | XAU,US100,EURUSD,BTC
+unemployment | XAU,US100,EURUSD,BTC
+core inflation | XAU,US100,EURUSD,BTC
+inflation | XAU,US100,EURUSD,BTC
+
+# ----- Trade / tariffs -----
+tariff | US100,XAU,EURUSD
+tariffs | US100,XAU,EURUSD
+trade war | US100,XAU,EURUSD
+trade deal | US100,XAU,EURUSD
+
+# ----- Geopolitics / energy (gold + risk assets) -----
+iran | XAU,US100,EURUSD
+israel | XAU,US100,EURUSD
+hormuz | XAU,US100,EURUSD
+strait of hormuz | XAU,US100,EURUSD
+gaza | XAU,US100,EURUSD
+hezbollah | XAU,US100,EURUSD
+houthi | XAU,US100,EURUSD
+tehran | XAU,US100,EURUSD
+irgc | XAU,US100,EURUSD
+missile | XAU,US100,EURUSD
+airstrike | XAU,US100,EURUSD
+air strike | XAU,US100,EURUSD
+sanctions | XAU,US100,EURUSD
+opec | XAU,US100
+crude oil | XAU,US100
+brent | XAU,US100
+wti | XAU,US100
+ceasefire | XAU,US100,EURUSD
+escalation | XAU,US100,EURUSD
+
+# war / strike as whole words only (see code word-boundary)
+war | XAU,US100,EURUSD
+strike | XAU,US100,EURUSD
+
+# ----- Treasury / yields / US fiscal -----
+us treasury | XAU,US100,EURUSD
+u.s. treasury | XAU,US100,EURUSD
+treasury yield | XAU,US100,EURUSD
+treasury yields | XAU,US100,EURUSD
+treasury secretary | XAU,US100,EURUSD
+treasury auction | XAU,US100,EURUSD
+treasury bought | XAU,US100,EURUSD
+treasury market | XAU,US100,EURUSD
+yields | XAU,US100,EURUSD
+bond yield | XAU,US100,EURUSD
+10-year | XAU,US100,EURUSD
+10 year yield | XAU,US100,EURUSD
+debt ceiling | XAU,US100,EURUSD
+government shutdown | XAU,US100,EURUSD
+us shutdown | XAU,US100,EURUSD
+treasury auction | XAU,US100,EURUSD
+
+# ----- Megacap / Nasdaq -----
+nvidia | US100
+nvda | US100
+jensen huang | US100
+nasdaq | US100
+us100 | US100
+qqq | US100
+apple inc | US100
+aapl | US100
+apple stock | US100
+apple earnings | US100
+microsoft | US100
+msft | US100
+megacap | US100
+mega-cap | US100
+magnificent 7 | US100
+magnificent seven | US100
+mag 7 | US100
+faang | US100
+semiconductor | US100
+chipmaker | US100
+chip maker | US100
+
+# ----- Gold -----
+gold | XAU
+xauusd | XAU
+xau | XAU
+bullion | XAU
+precious metal | XAU
+
+# ----- Bitcoin / BTC -----
+bitcoin | BTC
+btc | BTC
+btc usd | BTC
+btcusd | BTC
+spot etf | BTC
+bitcoin etf | BTC
+btc etf | BTC
+crypto etf | BTC
+etf inflow | BTC
+etf outflow | BTC
+etf flows | BTC
+microstrategy | BTC
+micro strategy | BTC
+mstr | BTC
+strategy inc | BTC
+strategy's bitcoin | BTC
+saylor | BTC
+stablecoin | BTC
+stable coin | BTC
+sec crypto | BTC
+sec bitcoin | BTC
+crypto regulation | BTC
+crypto bitcoin exchange binance | BTC
+coinbase | BTC
+kraken | BTC
+bitfinex | BTC
+tether | BTC
+usdt | BTC
+usdc | BTC
+blackrock bitcoin | BTC
+ibit | BTC
+gbtc | BTC
+fidelity bitcoin | BTC
+
+# ----- Added 2026-11-18: dollar / macro / equities / crypto / energy -----
+dollar index | EURUSD,XAU
+us dollar | EURUSD,XAU
+u.s. dollar | EURUSD,XAU
+dollar | EURUSD,XAU
+greenback | EURUSD,XAU
+dxy | EURUSD,XAU
+safe haven | XAU
+safe-haven | XAU
+central bank | XAU,EURUSD
+bank of england | EURUSD,XAU
+bank of japan | XAU,EURUSD
+boj | XAU,EURUSD
+pboc | XAU
+recession | XAU,US100,EURUSD
+jobs report | XAU,US100,EURUSD
+labor market | XAU,US100,EURUSD
+jolts | XAU,US100,EURUSD
+adp | XAU,US100,EURUSD
+pmi | XAU,US100,EURUSD
+consumer confidence | XAU,US100,EURUSD
+consumer sentiment | XAU,US100,EURUSD
+durable goods | XAU,US100,EURUSD
+treasuries | XAU,US100,EURUSD
+yield curve | XAU,US100,EURUSD
+rate expectations | XAU,US100,EURUSD
+rate futures | XAU,US100,EURUSD
+wall street | US100
+s&p 500 | US100
+dow jones | US100
+stock market | US100
+stock futures | US100
+oil price | XAU,US100
+oil prices | XAU,US100
+opec+ | XAU,US100
+crypto | BTC
+cryptocurrency | BTC
+crypto market | BTC
+
+[exclude]
+# Obvious noise — sports, lifestyle, small-cap filler, Fed operational notices
+football
+soccer
+nfl
+nba
+mlb
+nhl
+premier league
+la liga
+bundesliga
+serie a
+ juventus
+world cup
+super bowl
+wimbledon
+formula 1
+f1 race
+golf tournament
+hollywood
+oscar
+netflix
+reality tv
+recipe
+dementia
+furniture
+weather forecast
+lottery
+horoscope
+crossword
+celebrity
+box office
+transfer news
+earnings call transcript
+payment services the federal reserve
+priced services
+check services
+community reinvestment
+advisory council
+currency processing
+olive oil
+oil painting
+oilers
+warriors
+warrant
+warhammer
+apple pie
+apple tv
+apple music
+apple watch
+
+# ----- Added 2026-11-18: single-stock / personal-finance filler -----
+stocks to buy
+stock to buy
+best stocks
+penny stock
+dividend stock
+motley fool
+zacks
+should you buy
+retirement
+mortgage rates
+credit card
+social security
+insurance
+personal finance
+savings account
+dollar general
+porphyry
+drill results
+drilling program
+private placement
+tsx venture
+rupee
+farm bankers
+dollar tree
+dollar shave
+million-dollar
+billion-dollar
+million dollar
+billion dollar
+
+[priority]
+# High-priority: marked 🔴 and written to priority.log
+fomc decision
+fed decision
+federal reserve decision
+emergency rate
+emergency meeting
+rate decision
+iran strike
+strike iran
+strikes iran
+strike on iran
+war with iran
+war in iran
+attacks iran
+attack on iran
+attacks on iran
+hormuz
+hormuz closed
+hormuz closure
+closed hormuz
+closure of hormuz
+strait of hormuz
+tariff announcement
+tariffs announced
+imposes tariff
+cpi
+ppi
+nfp
+nonfarm
+non-farm
+payrolls
+consumer price
+producer price
+powell
+fed chair
+rate cut
+rate hike
+cuts rates
+raises rates
+hikes rates
+fomc minutes
+pce
+gdp
+retail sales
+unemployment rate
+jobless claims
+initial claims
+ism manufacturing
+ism services
+ecb decision
+ecb rate
+ecb cuts
+ecb raises
+ecb holds
+lagarde
+eurozone inflation
+euro zone inflation
+euro area inflation
+german inflation
+nuclear
+missile
+invasion
+invades
+ceasefire
+cease-fire
+russia ukraine
+ukraine
+israel
+taiwan
+government shutdown
+shutdown
+debt ceiling
+downgrade
+downgrades us
+bank failure
+bank collapse
+fire powell
+trump fed
+trump powell
+market crash
+stocks crash
+crash
+flash crash
+circuit breaker
+trading halt
+trading halted
+nvidia plunges
+nvidia shares plunge
+sec approves
+sec rejects
+bitcoin etf
+etf inflows
+etf outflows
+exchange hack
+hacked
+crypto exchange collapse
+bankruptcy
+central bank gold
+gold purchases
+gold buying

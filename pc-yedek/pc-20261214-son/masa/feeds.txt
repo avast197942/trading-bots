@@ -1,0 +1,45 @@
+# Free public RSS/Atom feeds for the desk news bot.
+# Format: Name | URL
+# Verified 2026-11-13 with curl (items present). Do not add paid APPs or the X API.
+# forex.live and investinglive.com/feed are the same feed — only InvestingLive is listed.
+
+InvestingLive | https://www.investinglive.com/feed
+# FXStreet: reset by SNI/DPI filter in Turkiye even via DoH (checked 2026-11-18); kept, masa_net probes it every 3h and skips it quietly while blocked.
+# (kaldirildi 2026-11-18, Turkiye'de engelli) FXStreet | https://www.fxstreet.com/rss
+CNBC Top News | https://www.cnbc.com/id/100003114/device/rss/rss.html
+CNBC Economy | https://www.cnbc.com/id/20910258/device/rss/rss.html
+CNBC Finance | https://www.cnbc.com/id/10000664/device/rss/rss.html
+MarketWatch Top | https://feeds.marketwatch.com/marketwatch/topstories/
+MarketWatch Pulse | https://feeds.marketwatch.com/marketwatch/marketpulse/
+Yahoo Finance SPY | https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US
+CoinDesk | https://www.coindesk.com/arc/outboundfeeds/rss/
+Federal Reserve | https://www.federalreserve.gov/feeds/press_all.xml
+ECB Press | https://www.ecb.europa.eu/rss/press.html
+Investing.com News | https://www.investing.com/rss/news.rss
+Investing.com Forex | https://www.investing.com/rss/news_1.rss
+
+# Official RSS already covers Fed, ECB, CoinDesk, Investing.com; those were not added.
+# Failed RSSHub routes (not added): Reuters (source API 401/404), WSJ (no public article
+# data / JS wall), FT (needs a myFT key), Kitco (no route), Nasdaq (no route),
+# Jin10 important (empty) and Jin10 gold (noisy / blank titles), Economist (403),
+# AP News official RSS (403; topics route worked but is too broad).
+Investing.com Economy/Commodities (news_95) | https://www.investing.com/rss/news_95.rss
+Investing.com Crypto | https://www.investing.com/rss/news_301.rss
+# (kaldirildi 2026-11-18, Turkiye'de engelli) FXStreet News | https://www.fxstreet.com/rss/news
+
+# ---- Added 2026-11-18 (each checked from this PC with items returned) ----
+Federal Reserve Speeches | https://www.federalreserve.gov/feeds/speeches.xml
+BBC Business | http://feeds.bbci.co.uk/news/business/rss.xml
+Yahoo Finance Multi | https://feeds.finance.yahoo.com/rss/2.0/headline?s=GC=F,^IXIC,BTC-USD,EURUSD=X&region=US&lang=en-US
+Nasdaq.com Markets | https://www.nasdaq.com/feed/rssoutbound?category=Markets
+WSJ Markets | https://feeds.content.dowjones.io/public/rss/RSSMarketsMain
+Bloomberg Markets | https://feeds.bloomberg.com/markets/news.rss
+ActionForex | https://www.actionforex.com/feed/
+Cointelegraph | https://cointelegraph.com/rss
+Oilprice | https://oilprice.com/rss/main
+Google News Gold | https://news.google.com/rss/search?q=gold+price+OR+XAUUSD+when:1d&hl=en-US&gl=US&ceid=US:en
+Google News Fed ECB | https://news.google.com/rss/search?q=Fed+OR+FOMC+OR+Powell+OR+ECB+OR+Lagarde+when:1d&hl=en-US&gl=US&ceid=US:en
+Google News Macro | https://news.google.com/rss/search?q=CPI+OR+NFP+OR+payrolls+OR+%22Treasury+yields%22+when:1d&hl=en-US&gl=US&ceid=US:en
+Google News EURUSD | https://news.google.com/rss/search?q=EURUSD+OR+%22euro+dollar%22+OR+%22US+dollar%22+when:1d&hl=en-US&gl=US&ceid=US:en
+Google News Nasdaq | https://news.google.com/rss/search?q=Nasdaq+OR+%22S%26P+500%22+OR+%22Wall+Street%22+when:1d&hl=en-US&gl=US&ceid=US:en
+Google News Bitcoin | https://news.google.com/rss/search?q=bitcoin+when:1d&hl=en-US&gl=US&ceid=US:en
