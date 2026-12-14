@@ -102,12 +102,27 @@ def tara_sembol(sembol, takvim, dxy):
     bars_haftalik, _ = yahoo_bars(sembol, "1wk", "1y")
     if not bars_1d or not bars_30dk or not live_1d: return None
     
-    # 2H grouping (basit pairing; eksik barlarda dikkat)
+    # 2H grouping — zaman bazlı, eksik barlara dayanıklı
     bars_2h_grouped = []
-    for i in range(0, len(bars_2h) - 1, 2):
-        b1, b2 = bars_2h[i], bars_2h[i + 1]
-        bars_2h_grouped.append({"t": b1["t"], "o": b1["o"], "h": max(b1["h"], b2["h"]), "l": min(b1["l"], b2["l"]), "c": b2["c"], "v": b1.get("v", 0) + b2.get("v", 0)})
-    if len(bars_2h) % 2 == 1 and bars_2h: bars_2h_grouped.append(bars_2h[-1])
+    i = 0
+    while i < len(bars_2h) - 1:
+        b1 = bars_2h[i]
+        b2 = bars_2h[i + 1]
+        # Ardışık 1H barları (yaklaşık 3600s fark) grupla
+        if abs(b2["t"] - b1["t"] - 3600) < 600:  # ±10 dk tolerans
+            bars_2h_grouped.append({
+                "t": b1["t"], "o": b1["o"],
+                "h": max(b1["h"], b2["h"]),
+                "l": min(b1["l"], b2["l"]),
+                "c": b2["c"],
+                "v": b1.get("v", 0) + b2.get("v", 0)
+            })
+            i += 2
+        else:
+            # Tek bar kalırsa atla veya tek başına ekle
+            i += 1
+    if not bars_2h_grouped and bars_2h:
+        bars_2h_grouped = bars_2h[:]  # fallback
 
     tf_1d = analyze_tf(sembol, bars_1d, live_1d)
     tf_2h = analyze_tf(sembol, bars_2h_grouped, live_1d)
