@@ -14,7 +14,8 @@ class TestSetupSkor(unittest.TestCase):
         self.assertEqual(durum, "teyit")
 
     def test_dxy_teyit_duz_short(self):
-        dxy = {"px": 100, "chg": 0.4, "strong_up": True}
+        # USDJPY "düz" ilişkili: short için DXY'nin düşmesi teyittir (DXY yükselirse çelişki)
+        dxy = {"px": 100, "chg": -0.4, "strong_down": True}
         bonus, durum, _ = _dxy_teyit("USDJPY", "short", dxy)
         self.assertGreaterEqual(bonus, 5)
         self.assertEqual(durum, "teyit")

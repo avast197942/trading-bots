@@ -55,8 +55,11 @@ def yahoo_bars(sembol, interval, period):
     if cached: return cached.get("bars", []), cached.get("live")
     try:
         # Önce masa_lib üzerinden dene (SRC destekliyorsa)
-        if hasattr(M, "bars") and sembol in getattr(M, "SRC", {}):
+        if hasattr(M, "bars") and sembol in getattr(M, "SRC", {}) and interval in ("1d", "1h", "30m", "5m"):
             bars, live = M.bars(sembol, interval)
+        elif hasattr(M, "bars") and sembol in getattr(M, "SRC", {}):
+            # masa_lib.bars() haftalık aralığı desteklemez (KeyError): doğrudan Yahoo
+            bars, live = M.yahoo(M.SRC[sembol][1], interval, period)
         else:
             # Fallback: doğrudan Yahoo ticker
             ticker = SEMBOLLER.get(sembol, sembol)
@@ -76,9 +79,22 @@ def analyze_tf(sembol, bars, live):
 
 def takvim_olaylari_al():
     try:
-        ol, _, _ = EK.ortak_olaylar()
+        if hasattr(EK, "ortak_olaylar"):
+            ol, _, _ = EK.ortak_olaylar()
+        else:
+            # PC'deki ekonomik_takvim.py'de ortak_olaylar yok: canlı kaynaklardan okuyan olaylar_al() kullanılır
+            ol, _ = EK.olaylar_al()
+            ol = ol or []
         simdi_ts = time.time()
-        return [{"t": e["t"], "para": e.get("country", ""), "ad": e.get("title", ""), "yildiz": 3 if e.get("impact") == "High" else (2 if e.get("impact") == "Medium" else 1)} for e in ol if simdi_ts - 86400 <= e["t"] <= simdi_ts + 86400]
+        out = []
+        for e in ol:
+            para = e.get("para", e.get("country", ""))
+            ad = e.get("ad", e.get("baslik", e.get("title", "")))
+            etki = e.get("etki", e.get("impact", ""))
+            yildiz = 3 if etki == "High" else (2 if etki == "Medium" else 1)
+            if simdi_ts - 86400 <= e["t"] <= simdi_ts + 86400:
+                out.append({"t": e["t"], "para": para, "ad": ad, "yildiz": yildiz})
+        return out
     except Exception as e:
         log(f"Takvim hatası: {type(e).__name__}")
         return []
