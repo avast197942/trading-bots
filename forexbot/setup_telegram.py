@@ -64,6 +64,12 @@ def format_setup_mesaj(skor, simdi):
         if skor.veri_gunu == "riskli": mesaj += f"\n\n⚠️ {skor.veri_uyari} — <b>RİSKLİ İŞLEM</b>"
         elif skor.veri_gunu == "guvenli": mesaj += f"\n\n✅ {skor.veri_uyari} — <b>GÜVENLİ İŞLEM</b>"
     
+    try:
+        import us10y  # masa us10y.py: canlı Yahoo ^TNX, başarısızsa "veri yok"
+        us10y_satir = us10y.satir()
+    except Exception:
+        us10y_satir = "ABD 10Y: veri yok"
+    mesaj += f"""\n🏦 {us10y_satir}"""
     mesaj += f"\n\n⏰ {simdi:%d.%m.%Y %H:%M} TSİ\n⚠️ Yatırım tavsiyesi değildir."
     return mesaj
 
