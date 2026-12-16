@@ -175,7 +175,7 @@ def gunluk_durum_gonder(simdi, puanlar, setup_var_bugun):
             v = puanlar.get(s)
             satirlar.append(f"  {s}: " + ("veri yok" if v is None else f"1D puan {v:+d}"))
         metin = ("🎯 Setup Tarayıcı çalışıyor — bugün 75+ setup yok\n"
-                 "Semboller (1D puan, sinyal için en az ±3 gerekir):\n" + "\n".join(satirlar) +
+                 "Semboller (1D puan, sinyal için en az ±1 gerekir):\n" + "\n".join(satirlar) +
                  f"\n🏦 {us}\n⏰ {simdi:%d.%m.%Y %H:%M} TSİ")
         mid = _send_message(metin, int(thread_id))
         if mid:
@@ -231,7 +231,14 @@ def main():
             log(f"✅ {sonuc['sembol']} setup bulundu (skor: {skor.skor_session})")
             with open(LOG_FILE, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"ts": simdi.isoformat(), "sembol": skor.sembol, "yon": skor.yon, "skor": skor.skor, "skor_session": skor.skor_session, "giris": skor.giris, "sl": skor.sl, "tp1": skor.tp1, "rr": skor.rr, "veri_gunu": skor.veri_gunu, "dxy_durum": skor.dxy_durum, "session_carpan": skor.session_carpan}, ensure_ascii=False) + "\n")
-            if not dry and gonder_setup(skor, simdi): gonderilen += 1
+            if not getattr(settings, "setup_canli_gonderim", False):
+                try:
+                    _lp = Path(__file__).resolve().parents[1] / "logs" / "setup_bulunan_kapali.jsonl"
+                    with open(_lp, "a", encoding="utf-8") as _f:
+                        _f.write(json.dumps({"ts": simdi.isoformat(), "sembol": skor.sembol, "yon": skor.yon, "skor": skor.skor, "skor_session": skor.skor_session, "giris": skor.giris, "sl": skor.sl, "tp1": skor.tp1, "rr": skor.rr, "not": "canli gonderim kapali"}, ensure_ascii=False) + "\n")
+                except Exception: pass
+                log(f"🔒 {skor.sembol} setup bulundu ama canlı gönderim kapalı (skor: {skor.skor_session})")
+            elif not dry and gonder_setup(skor, simdi): gonderilen += 1
         else: log(f"⚪ {sonuc['sembol']} setup yok")
     
     log(f"Setup tarayıcı bitti: {gonderilen} setup gönderildi")
