@@ -167,9 +167,14 @@ def tara_sembol(sembol, takvim, dxy):
     tf_2h = analyze_tf(sembol, bars_2h_grouped, live_1d)
     tf_30dk = analyze_tf(sembol, bars_30dk, live_1d)
     if not tf_1d or not tf_30dk: return None
+    try:
+        from forexbot.setup_ek2 import gostergeleri_hesapla
+        gost = gostergeleri_hesapla(bars_1d, live_1d, bars_haftalik)
+    except Exception as e:
+        log(f"Ek gösterge hatası ({sembol}): {type(e).__name__}"); gost = {}
     try: smt_sonuc = smt_hesapla(sembol, bars_1d)
     except Exception: smt_sonuc = [] if sembol in SMT_PAIRS else None
-    return {"smt": smt_sonuc, "sembol": sembol, "tf_1d": tf_1d, "tf_2h": tf_2h, "tf_30dk": tf_30dk, "haftalik": bars_haftalik, "takvim": takvim, "dxy": dxy, "live": live_1d}
+    return {"gostergeler": gost, "smt": smt_sonuc, "sembol": sembol, "tf_1d": tf_1d, "tf_2h": tf_2h, "tf_30dk": tf_30dk, "haftalik": bars_haftalik, "takvim": takvim, "dxy": dxy, "live": live_1d}
 
 GUNLUK_DURUM_FILE = Path(MASA_HOME) / "state" / "setup_gunluk_durum.json"
 
@@ -250,7 +255,7 @@ def main():
     setup_var = False
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     for sonuc in sonuclar:
-        skor = hesapla_skor(sonuc["sembol"], sonuc["tf_1d"], sonuc["tf_2h"], sonuc["tf_30dk"], sonuc["haftalik"], simdi, sonuc["dxy"], sonuc["takvim"], sonuc.get("smt"))
+        skor = hesapla_skor(sonuc["sembol"], sonuc["tf_1d"], sonuc["tf_2h"], sonuc["tf_30dk"], sonuc["haftalik"], simdi, sonuc["dxy"], sonuc["takvim"], sonuc.get("smt"), sonuc.get("gostergeler"))
         if skor:
             setup_var = True
             log(f"✅ {sonuc['sembol']} setup bulundu (skor: {skor.skor_session})")

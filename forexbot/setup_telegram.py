@@ -43,8 +43,8 @@ def format_setup_mesaj(skor, simdi):
     tf1 = skor.tf_1d
     if tf1:
         detay_1d = []
-        if tf1.get("e20") and skor.giris > tf1["e20"]: detay_1d.append("EMA20 üstü")
-        elif tf1.get("e20"): detay_1d.append("EMA20 altı")
+        if (tf1.get("ema20") or tf1.get("e20")) and skor.giris > (tf1.get("ema20") or tf1.get("e20")): detay_1d.append("EMA20 üstü")
+        elif tf1.get("ema20") or tf1.get("e20"): detay_1d.append("EMA20 altı")
         if tf1.get("rsi"): detay_1d.append(f"RSI {tf1['rsi']:.0f}")
         structure = tf1.get("structure", "")
         if "BOS" in structure or "CHoCH" in structure: detay_1d.append("BOS/CHoCH")
@@ -60,6 +60,8 @@ def format_setup_mesaj(skor, simdi):
         if skor.igne_bolgeleri.get("asagi"): mesaj += f" {f(skor.igne_bolgeleri['asagi'][0])} (aşağı PDL likidite)"
     
     for _s in (getattr(skor, "ek_satirlar", None) or []):
+        mesaj += "\n" + _s
+    for _s in (getattr(skor, "ek2_satirlar", None) or []):
         mesaj += "\n" + _s
     if skor.dxy_durum and skor.dxy_durum != "yok": mesaj += f"\n💡 <b>DXY:</b> {skor.dxy_teyit}"
     if skor.veri_uyari:

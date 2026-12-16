@@ -37,6 +37,7 @@ class SetupSkor:
     notlar: List[str]; veri_gunu: Optional[str]; veri_uyari: Optional[str]
     dxy_durum: Optional[str]; dxy_teyit: Optional[str]; premium_discount: Optional[str]
     yapi_olayi: Optional[str]
+    bonus_ek2: int = 0; ek2_satirlar: List[str] = field(default_factory=list); ek2_detay: Dict = field(default_factory=dict)
     bonus_ek: int = 0; ek_satirlar: List[str] = field(default_factory=list); ek_detay: Dict = field(default_factory=dict)
     timestamp: datetime = field(default_factory=lambda: datetime.now(TSI))
 
@@ -70,8 +71,12 @@ def _igne_bolgeleri_cikar(zones):
 
 def _tf_skor(tf):
     sc = 0
-    last = tf.get("last", 0); e20 = tf.get("e20"); e50 = tf.get("e50")
+    last = tf.get("last", 0)
+    # masa_ind anahtarlari ema20/ema50 ve macd=(..,..,hist); eski anahtarlar yedek
+    e20 = tf.get("ema20") if tf.get("ema20") is not None else tf.get("e20")
+    e50 = tf.get("ema50") if tf.get("ema50") is not None else tf.get("e50")
     rsi = tf.get("rsi"); macd_hist = tf.get("macd_hist"); structure = tf.get("structure", "")
+    if macd_hist is None and isinstance(tf.get("macd"), (tuple, list)) and len(tf["macd"]) >= 3: macd_hist = tf["macd"][2]
     if last and e20: sc += 1 if last > e20 else -1
     if last and e50: sc += 1 if last > e50 else -1
     if e20 and e50: sc += 1 if e20 > e50 else -1
@@ -137,7 +142,7 @@ def _veri_gunu_kontrolu(simdi, takvim):
         return ("riskli", uyari) if fark_dk > 0 else ("guvenli", uyari)
     return None, None
 
-def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, takvim=None, smt_sonuc=None):
+def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, takvim=None, smt_sonuc=None, gostergeler=None):
     kriterler, notlar = {}, []
     son_fiyat = tf_1d.get("last", 0); atr = tf_1d.get("atr", 0); zones_1d = tf_1d.get("zones", {})
     if not son_fiyat or not atr: return None
@@ -245,6 +250,14 @@ def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, 
         if M: M.log(f"Ek teyit hatası: {type(e).__name__}", "setup")
         ek_satir = ["📐 Ek teyit: veri yok"]
     toplam += b_ek
+    b_ek2, ek2_satir, ek2_detay = 0, [], {}
+    try:
+        from forexbot.setup_ek2 import ek_gostergeler
+        b_ek2, ek2_satir, ek2_detay = ek_gostergeler(sembol, yon, tf_1d, gostergeler)
+    except Exception as e:
+        if M: M.log(f"Ek gosterge hatasi: {type(e).__name__}", "setup")
+        ek2_satir = ["📚 Ek göstergeler: veri yok"]
+    toplam += b_ek2
     skor_session = int(toplam * s_carpan)
     if skor_session < float(getattr(settings, "setup_skor_esik", 0.7)): return None
 
@@ -253,4 +266,5 @@ def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, 
                      tf_1d=tf_1d, tf_2h=tf_2h, tf_30dk=tf_30dk, haftalik_dd=h_dd, igne_bolgeleri=igne,
                      notlar=notlar, veri_gunu=v_g, veri_uyari=v_u, dxy_durum=dxy_dur, dxy_teyit=dxy_t,
                      premium_discount=premium, yapi_olayi=yapi,
-                     bonus_ek=b_ek, ek_satirlar=ek_satir, ek_detay=ek_detay)
+                     bonus_ek=b_ek, ek_satirlar=ek_satir, ek_detay=ek_detay,
+                     bonus_ek2=b_ek2, ek2_satirlar=ek2_satir, ek2_detay=ek2_detay)
