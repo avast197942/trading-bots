@@ -172,7 +172,7 @@ def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, 
     elif sc1 != 0 or sc2 != 0: tf_t = 5
     kriterler["tf"] = tf_t
 
-    yon_esik = getattr(settings, "setup_yon_esik", 1)
+    yon_esik = float(getattr(settings, "setup_yon_esik", 0.7))
     yon = "long" if sc1 >= yon_esik else "short" if sc1 <= -yon_esik else None
     if not yon: return None
 
@@ -237,7 +237,7 @@ def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, 
 
     toplam += b_pa
     skor_session = int(toplam * s_carpan)
-    if skor_session < getattr(settings, "setup_skor_esik", 1): return None
+    if skor_session < float(getattr(settings, "setup_skor_esik", 0.7)): return None
 
     return SetupSkor(sembol=sembol, yon=yon, skor=toplam, skor_session=skor_session, giris=giris, sl=sl, tp1=tp1, tp2=tp2, rr=rr,
                      kriterler=kriterler, bonus_dxy=b_dxy, bonus_para_akisi=b_pa, session_carpan=s_carpan,
