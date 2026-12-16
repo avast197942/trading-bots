@@ -146,6 +146,47 @@ def tara_sembol(sembol, takvim, dxy):
     if not tf_1d or not tf_30dk: return None
     return {"sembol": sembol, "tf_1d": tf_1d, "tf_2h": tf_2h, "tf_30dk": tf_30dk, "haftalik": bars_haftalik, "takvim": takvim, "dxy": dxy, "live": live_1d}
 
+GUNLUK_DURUM_FILE = Path(MASA_HOME) / "state" / "setup_gunluk_durum.json"
+
+def gunluk_durum_gonder(simdi, puanlar, setup_var_bugun):
+    """Gunde bir kez (09:00 TSİ sonrası ilk çalışmada) Setup Tarayıcı konusuna durum notu. Hata tarayıcıyı durdurmaz."""
+    try:
+        if simdi.hour < 9: return
+        bugun = simdi.strftime("%Y-%m-%d")
+        try: durum = json.loads(GUNLUK_DURUM_FILE.read_text(encoding="utf-8"))
+        except Exception: durum = {}
+        if durum.get("gun") == bugun: return
+        if setup_var_bugun:
+            durum = {"gun": bugun, "setup_var": True}
+            GUNLUK_DURUM_FILE.parent.mkdir(parents=True, exist_ok=True)
+            GUNLUK_DURUM_FILE.write_text(json.dumps(durum), encoding="utf-8")
+            return
+        thread_id = settings.setup_chat_id
+        if not thread_id:
+            log("Günlük durum: SETUP_CHAT_ID yok"); return
+        from forexbot.setup_telegram import _send_message
+        try:
+            import us10y
+            us = us10y.satir()
+        except Exception:
+            us = "ABD 10Y: veri yok"
+        satirlar = []
+        for s in SEMBOLLER:
+            v = puanlar.get(s)
+            satirlar.append(f"  {s}: " + ("veri yok" if v is None else f"1D puan {v:+d}"))
+        metin = ("🎯 Setup Tarayıcı çalışıyor — bugün 75+ setup yok\n"
+                 "Semboller (1D puan, sinyal için en az ±3 gerekir):\n" + "\n".join(satirlar) +
+                 f"\n🏦 {us}\n⏰ {simdi:%d.%m.%Y %H:%M} TSİ")
+        mid = _send_message(metin, int(thread_id))
+        if mid:
+            GUNLUK_DURUM_FILE.parent.mkdir(parents=True, exist_ok=True)
+            GUNLUK_DURUM_FILE.write_text(json.dumps({"gun": bugun, "message_id": mid}), encoding="utf-8")
+            log(f"Günlük durum notu gönderildi (mid: {mid})")
+        else:
+            log("Günlük durum notu gönderilemedi")
+    except Exception as e:
+        log(f"Günlük durum hatası: {type(e).__name__}")
+
 def main():
     parser = argparse.ArgumentParser(description="Setup Tarayıcı v2")
     parser.add_argument("--dry-run", action="store_true")
@@ -165,6 +206,7 @@ def main():
     takvim = takvim_olaylari_al()
     semboller = [args.sembol] if args.sembol else list(SEMBOLLER.keys())
     sonuclar = []
+    puanlar = {}
     
     with ThreadPoolExecutor(max_workers=3) as executor:
         futures = {executor.submit(tara_sembol, s, takvim, dxy): s for s in semboller}
@@ -172,13 +214,20 @@ def main():
             try:
                 sonuc = future.result()
                 if sonuc: sonuclar.append(sonuc)
+                try:
+                    if sonuc and sonuc.get("tf_1d"):
+                        from forexbot.setup_skor import _tf_skor
+                        puanlar[futures[future]] = _tf_skor(sonuc["tf_1d"])
+                except Exception: pass
             except Exception as e: log(f"{futures[future]} hata: {type(e).__name__}")
     
     gonderilen = 0
+    setup_var = False
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     for sonuc in sonuclar:
         skor = hesapla_skor(sonuc["sembol"], sonuc["tf_1d"], sonuc["tf_2h"], sonuc["tf_30dk"], sonuc["haftalik"], simdi, sonuc["dxy"], sonuc["takvim"])
         if skor:
+            setup_var = True
             log(f"✅ {sonuc['sembol']} setup bulundu (skor: {skor.skor_session})")
             with open(LOG_FILE, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"ts": simdi.isoformat(), "sembol": skor.sembol, "yon": skor.yon, "skor": skor.skor, "skor_session": skor.skor_session, "giris": skor.giris, "sl": skor.sl, "tp1": skor.tp1, "rr": skor.rr, "veri_gunu": skor.veri_gunu, "dxy_durum": skor.dxy_durum, "session_carpan": skor.session_carpan}, ensure_ascii=False) + "\n")
@@ -186,6 +235,8 @@ def main():
         else: log(f"⚪ {sonuc['sembol']} setup yok")
     
     log(f"Setup tarayıcı bitti: {gonderilen} setup gönderildi")
+    if not dry:
+        gunluk_durum_gonder(simdi, puanlar, setup_var)
     # Heartbeat güvenli çağrı (varsa)
     if not dry and M and hasattr(M, "heartbeat"):
         try: M.heartbeat("setup_tarayici", True, f"{len(sonuclar)} sembol, {gonderilen} setup")
