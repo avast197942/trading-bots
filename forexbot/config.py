@@ -19,7 +19,7 @@ class Settings:
     forexbot_yetkili_id: str = field(default_factory=lambda: _env("FOREXBOT_YETKILI_ID"))
     setup_chat_id: str = field(default_factory=lambda: _env("SETUP_CHAT_ID"))
     
-    setup_canli_gonderim: bool = field(default_factory=lambda: os.environ.get("SETUP_CANLI_GONDERIM", "0") == "1")
+    setup_canli_gonderim: bool = field(default_factory=lambda: os.environ.get("SETUP_CANLI_GONDERIM", "1") == "1")
     setup_yon_esik: int = field(default_factory=lambda: _env_int("SETUP_YON_ESIK", 1))
     setup_skor_esik: int = field(default_factory=lambda: _env_int("SETUP_SKOR_ESIK", 1))
     setup_tarama_dk: int = field(default_factory=lambda: _env_int("SETUP_TARAMA_DK", 15))

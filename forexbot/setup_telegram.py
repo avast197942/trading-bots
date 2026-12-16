@@ -118,10 +118,12 @@ def gonder_setup(skor, simdi):
         onceki_mid = onceki.get("message_id")
         fark_saat = (simdi_ts - onceki_ts) / 3600
         
-        if fark_saat < settings.setup_tekrar_engel_saat:
+        if fark_saat < 4 and onceki.get("yon") == skor.yon:
+            log(f"{skor.sembol} {skor.yon} {fark_saat:.1f} saat önce gönderilmiş, tekrar yok (4 saat)"); return False
+        if False and fark_saat < settings.setup_tekrar_engel_saat:
             log(f"{skor.sembol} zaten {fark_saat:.1f} saat önce gönderilmiş"); return False
         
-        if fark_saat < settings.setup_guncelleme_saat and onceki_mid:
+        if False and fark_saat < settings.setup_guncelleme_saat and onceki_mid:
             mesaj = format_setup_mesaj(skor, simdi) + f"\n\n🔄 <i>Güncelleme ({fark_saat:.1f} saat sonra)</i>"
             if _edit_message(onceki_mid, mesaj):
                 log(f"{skor.sembol} setup güncellendi (mid: {onceki_mid})")
