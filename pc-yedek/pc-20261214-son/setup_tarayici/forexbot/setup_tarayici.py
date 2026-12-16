@@ -109,6 +109,29 @@ def dxy_durumu_al():
         log(f"DXY hatası: {type(e).__name__}")
         return None
 
+# SMT ilişkili çiftler (genel analiz masa_report.SMT_PAIRS ile aynı; salt okunur kopya)
+SMT_PAIRS = {"XAUUSD": [("DXY", True)], "EURUSD": [("DXY", True)], "US100": [("ES", False), ("YM", False)]}
+
+def smt_hesapla(sembol, bars_1d):
+    """-> None (tanımlı çift yok) | [] (veri yok) | [(ad, kod, metin)]"""
+    pairs = SMT_PAIRS.get(sembol)
+    if not pairs: return None
+    out = []
+    for ad, inv in pairs:
+        try:
+            if ad == "DXY" and hasattr(M, "dxy_bars"):
+                _d = M.dxy_bars(); bb = _d[0] if isinstance(_d, tuple) else _d
+            elif ad in getattr(M, "SRC", {}):
+                bb, _ = M.bars(ad, "1d")
+            else:
+                bb = None
+            if bb and bars_1d:
+                kod, metin = I.smt(bars_1d, bb, inv)
+                if metin != "veri yok": out.append((ad, kod, metin))
+        except Exception as e:
+            log(f"SMT hatası ({sembol}/{ad}): {type(e).__name__}")
+    return out
+
 def tara_sembol(sembol, takvim, dxy):
     yahoo = SEMBOLLER.get(sembol)
     if not yahoo: return None
@@ -144,7 +167,9 @@ def tara_sembol(sembol, takvim, dxy):
     tf_2h = analyze_tf(sembol, bars_2h_grouped, live_1d)
     tf_30dk = analyze_tf(sembol, bars_30dk, live_1d)
     if not tf_1d or not tf_30dk: return None
-    return {"sembol": sembol, "tf_1d": tf_1d, "tf_2h": tf_2h, "tf_30dk": tf_30dk, "haftalik": bars_haftalik, "takvim": takvim, "dxy": dxy, "live": live_1d}
+    try: smt_sonuc = smt_hesapla(sembol, bars_1d)
+    except Exception: smt_sonuc = [] if sembol in SMT_PAIRS else None
+    return {"smt": smt_sonuc, "sembol": sembol, "tf_1d": tf_1d, "tf_2h": tf_2h, "tf_30dk": tf_30dk, "haftalik": bars_haftalik, "takvim": takvim, "dxy": dxy, "live": live_1d}
 
 GUNLUK_DURUM_FILE = Path(MASA_HOME) / "state" / "setup_gunluk_durum.json"
 
@@ -225,7 +250,7 @@ def main():
     setup_var = False
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     for sonuc in sonuclar:
-        skor = hesapla_skor(sonuc["sembol"], sonuc["tf_1d"], sonuc["tf_2h"], sonuc["tf_30dk"], sonuc["haftalik"], simdi, sonuc["dxy"], sonuc["takvim"])
+        skor = hesapla_skor(sonuc["sembol"], sonuc["tf_1d"], sonuc["tf_2h"], sonuc["tf_30dk"], sonuc["haftalik"], simdi, sonuc["dxy"], sonuc["takvim"], sonuc.get("smt"))
         if skor:
             setup_var = True
             log(f"✅ {sonuc['sembol']} setup bulundu (skor: {skor.skor_session})")

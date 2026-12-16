@@ -59,6 +59,8 @@ def format_setup_mesaj(skor, simdi):
         if skor.igne_bolgeleri.get("yukari"): mesaj += f" {f(skor.igne_bolgeleri['yukari'][0])} (yukarı PDH likidite)"
         if skor.igne_bolgeleri.get("asagi"): mesaj += f" {f(skor.igne_bolgeleri['asagi'][0])} (aşağı PDL likidite)"
     
+    for _s in (getattr(skor, "ek_satirlar", None) or []):
+        mesaj += "\n" + _s
     if skor.dxy_durum and skor.dxy_durum != "yok": mesaj += f"\n💡 <b>DXY:</b> {skor.dxy_teyit}"
     if skor.veri_uyari:
         if skor.veri_gunu == "riskli": mesaj += f"\n\n⚠️ {skor.veri_uyari} — <b>RİSKLİ İŞLEM</b>"

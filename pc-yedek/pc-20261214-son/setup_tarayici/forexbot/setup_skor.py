@@ -37,6 +37,7 @@ class SetupSkor:
     notlar: List[str]; veri_gunu: Optional[str]; veri_uyari: Optional[str]
     dxy_durum: Optional[str]; dxy_teyit: Optional[str]; premium_discount: Optional[str]
     yapi_olayi: Optional[str]
+    bonus_ek: int = 0; ek_satirlar: List[str] = field(default_factory=list); ek_detay: Dict = field(default_factory=dict)
     timestamp: datetime = field(default_factory=lambda: datetime.now(TSI))
 
 def _zones_to_levels(zones):
@@ -136,7 +137,7 @@ def _veri_gunu_kontrolu(simdi, takvim):
         return ("riskli", uyari) if fark_dk > 0 else ("guvenli", uyari)
     return None, None
 
-def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, takvim=None):
+def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, takvim=None, smt_sonuc=None):
     kriterler, notlar = {}, []
     son_fiyat = tf_1d.get("last", 0); atr = tf_1d.get("atr", 0); zones_1d = tf_1d.get("zones", {})
     if not son_fiyat or not atr: return None
@@ -236,6 +237,14 @@ def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, 
         if M: M.log(f"Para akışı hatası: {type(e).__name__}", "setup")
 
     toplam += b_pa
+    b_ek, ek_satir, ek_detay = 0, [], {}
+    try:
+        from forexbot.setup_ek import ek_teyitler
+        b_ek, ek_satir, ek_detay = ek_teyitler(sembol, yon, tf_1d, smt_sonuc)
+    except Exception as e:
+        if M: M.log(f"Ek teyit hatası: {type(e).__name__}", "setup")
+        ek_satir = ["📐 Ek teyit: veri yok"]
+    toplam += b_ek
     skor_session = int(toplam * s_carpan)
     if skor_session < float(getattr(settings, "setup_skor_esik", 0.7)): return None
 
@@ -243,4 +252,5 @@ def hesapla_skor(sembol, tf_1d, tf_2h, tf_30dk, haftalik_bars, simdi, dxy=None, 
                      kriterler=kriterler, bonus_dxy=b_dxy, bonus_para_akisi=b_pa, session_carpan=s_carpan,
                      tf_1d=tf_1d, tf_2h=tf_2h, tf_30dk=tf_30dk, haftalik_dd=h_dd, igne_bolgeleri=igne,
                      notlar=notlar, veri_gunu=v_g, veri_uyari=v_u, dxy_durum=dxy_dur, dxy_teyit=dxy_t,
-                     premium_discount=premium, yapi_olayi=yapi)
+                     premium_discount=premium, yapi_olayi=yapi,
+                     bonus_ek=b_ek, ek_satirlar=ek_satir, ek_detay=ek_detay)
