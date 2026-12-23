@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Birim testleri: çok kaynaklı birleştirme, DXY/Ons/US10Y/Nasdaq etki motoru, raporlama ve dry-run kilidi."""
+import json
 import os
 import sys
 import unittest
@@ -92,6 +93,74 @@ class TestVeriBeklenti(unittest.TestCase):
     def test_bos_gun_sessiz(self):
         mesajlar = rapor_olustur(date(2026, 12, 25), {"olaylar": [], "durum": {}}, {})
         self.assertEqual(mesajlar, [])
+
+
+class TestEkKaynaklar(unittest.TestCase):
+    def test_kalshi_medyan(self):
+        from ek_kaynaklar import kalshi_esik_medyan
+        mk = lambda x, b, s: {"floor_strike": x, "strike_type": "greater", "yes_bid_dollars": b, "yes_ask_dollars": s}
+        m = [mk(0.0, 0.99, 1.0), mk(0.1, 0.98, 0.99), mk(0.2, 0.48, 0.49), mk(0.3, 0.01, 0.02), mk(0.4, 0.0, 0.01)]
+        med = kalshi_esik_medyan(m)
+        self.assertIsNotNone(med)
+        self.assertAlmostEqual(med, 0.2, delta=0.01)
+
+    def test_polymarket_dagilim(self):
+        from ek_kaynaklar import poly_dagilim
+        mk = lambda t, p: {"groupItemTitle": t, "outcomes": '["Yes","No"]', "outcomePrices": json.dumps([str(p), str(1 - p)])}
+        d = poly_dagilim([mk("0.1%", 0.008), mk("0.2%", 0.54), mk("0.3%", 0.45), mk("0.4%", 0.0045)])
+        self.assertEqual(d["en_olasi"], 0.2)
+        self.assertEqual(d["medyan"], 0.2)
+
+    def test_cleveland_donem_secimi(self):
+        import ek_kaynaklar as E
+        ay = [
+            {"chart": {"subcaption": "2025-10"}, "dataset": [{"seriesname": "CPI Inflation", "data": [{"value": "0.1"}]}]},
+            {"chart": {"subcaption": "2026-11"}, "dataset": [{"seriesname": "CPI Inflation", "data": [{"value": "0.1"}]},
+                                                             {"seriesname": "Actual CPI Inflation", "data": [{"value": "-0.08"}]}]},
+            {"chart": {"subcaption": "2026-12"}, "dataset": [{"seriesname": "CPI Inflation", "data": [{"value": "0.05"}]}]},
+        ]
+        eski = E._get
+        E._get = lambda url, timeout=25, retries=2: json.dumps(ay)
+        try:
+            c = E.cleveland()
+        finally:
+            E._get = eski
+        self.assertEqual(c["cpi_mom"]["donem"], "2026-12")
+
+    def test_olay_turu(self):
+        from ek_analiz import olay_turu
+        self.assertEqual(olay_turu({"para": "USD", "ad": "Core PCE Price Index m/m"})[0], "core_pce_mom")
+        self.assertEqual(olay_turu({"para": "USD", "ad": "Core Personal Consumption Expenditures - Price Index (YoY)"})[0], "core_pce_yoy")
+        self.assertIsNone(olay_turu({"para": "USD", "ad": "Personal Consumption Expenditures Prices (QoQ)"}))
+        self.assertIsNone(olay_turu({"para": "CAD", "ad": "GDP m/m"}))
+        self.assertEqual(olay_turu({"para": "USD", "ad": "Final GDP q/q"})[0], "gdp")
+
+    def test_farkli_aci_blogu_ve_gdp_kiyas_yok(self):
+        from rapor import rapor_olustur
+        dt = datetime(2026, 12, 23, 13, 30, tzinfo=timezone.utc)
+        olaylar = birlestir_olaylar({
+            "ForexFactory": [_make_event("ForexFactory", dt, "USD", "Core PCE Price Index m/m", 3, "0.2%", "0.3%"),
+                             _make_event("ForexFactory", dt, "USD", "Final GDP q/q", 3, "4.3%", "4.3%")],
+        })
+        takvim = {"olaylar": olaylar, "durum": {"ForexFactory": {"ok": True}}}
+        piyasa = {"DXY": None, "XAUUSD": None, "US10Y": None, "US100": None}
+        ek = {"veri": {
+            "Cleveland Fed": {"core_pce_mom": {"donem": "2026-11", "deger": 0.25}},
+            "Atlanta Fed GDPNow": {"deger": 1.5, "donem": "2026:Q4", "guncelleme": "December 17, 2026"},
+            "Kalshi": {"core_pce_mom": {"medyan": 0.2}, "gdp": {"medyan": 1.82},
+                       "fed": {"indirim": 0.01, "sabit": 0.15, "artirim": 0.84, "tarih": "27.01.2027"}},
+            "Polymarket": {},
+        }, "durum": {"Cleveland Fed": {"ok": True}, "Atlanta Fed GDPNow": {"ok": True}, "Kalshi": {"ok": True},
+                     "Polymarket": {"ok": False, "hata": "x"}}}
+        m = "\n".join(rapor_olustur(date(2026, 12, 23), takvim, piyasa, ek=ek))
+        self.assertIn("FARKLI AÇI", m)
+        self.assertIn("Cleveland Fed modeli %0,25", m)
+        self.assertIn("AYRIŞMA: Cleveland Fed konsensüsün üstünde", m)
+        self.assertIn("17 Aralık 2026", m)
+        self.assertIn("Polymarket (veri yok)", m)
+        self.assertNotIn("Kalshi konsensüsün altında", m)
+        self.assertIn("faiz artırımı olasılığını", m)
+        self.assertIn("Yatırım tavsiyesi değildir", m)
 
 
 if __name__ == "__main__":

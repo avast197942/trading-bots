@@ -20,7 +20,7 @@ def _fmt_piyasa_satir(ad, bilgi, birim="", basamak=2):
     return f"{ad}: {fiyat_s}"
 
 
-def rapor_olustur(hedef_gun, takvim_sonuc, piyasa, max_olay=12):
+def rapor_olustur(hedef_gun, takvim_sonuc, piyasa, max_olay=12, ek=None):
     """Telegram mesaj(lar)ını oluşturur. 2★/3★ olay yoksa boş liste döner."""
     olaylar = takvim_sonuc.get("olaylar") or []
     durum = takvim_sonuc.get("durum") or {}
@@ -70,9 +70,22 @@ def rapor_olustur(hedef_gun, takvim_sonuc, piyasa, max_olay=12):
     if kalan > 0:
         satirlar.append(f"… ve {kalan} adet daha düşük öncelikli 2★ veri.")
 
+    ek_sonuc = None
+    if ek is not None:
+        from ek_analiz import analiz as _ek_analiz
+        try:
+            ek_sonuc = _ek_analiz(olaylar, ek)
+        except Exception:
+            ek_sonuc = {"satirlar": ["• Ek kaynak analizi yapılamadı (veri yok)"], "kanaat": []}
+        satirlar.append("")
+        satirlar.append("🔭 FARKLI AÇI (resmi Fed modelleri ve tahmin piyasaları):")
+        satirlar.extend(ek_sonuc["satirlar"])
+
     satirlar.append("")
     satirlar.append("🧭 SONUÇ KANAATİ (DXY / Ons Altın / US10Y / Nasdaq):")
     satirlar.extend(sonuc_kanaati(secilenler, piyasa))
+    if ek_sonuc:
+        satirlar.extend(ek_sonuc["kanaat"])
     satirlar.append("")
     satirlar.append("⚠️ Yatırım tavsiyesi değildir, piyasa verilerine dayalı bilgilendirme amaçlıdır.")
 

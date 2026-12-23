@@ -16,6 +16,7 @@ from datetime import date, datetime
 
 from kaynaklar import TSI, piyasa_anlik, tum_takvimleri_cek
 from rapor import rapor_olustur
+from ek_kaynaklar import ek_kaynaklari_cek
 
 VARSAYILAN_KANAL = "-1004294339593"
 VARSAYILAN_KONU = "20307"
@@ -99,6 +100,9 @@ def kaynak_testi(hedef_gun):
         dur = f"OK ({v['sayi']} olay)" if v["ok"] else f"HATA ({v['hata']})"
         print(f"  Takvim {k}: {dur}")
     print(f"  Birleştirilmiş 2★/3★ toplam: {len(takvim['olaylar'])}")
+    ek = ek_kaynaklari_cek()
+    for k, v in ek["durum"].items():
+        print(f"  Ek kaynak {k}: " + ("OK" if v["ok"] else f"HATA ({v['hata']})"))
     for k, v in piyasa.items():
         if v:
             print(f"  Piyasa {k}: {v['fiyat']} ({v['sembol']})")
@@ -136,7 +140,11 @@ def main(argv=None):
         return 0
 
     piyasa = piyasa_anlik()
-    mesajlar = rapor_olustur(hedef_gun, takvim, piyasa)
+    try:
+        ek = ek_kaynaklari_cek()
+    except Exception:
+        ek = {"veri": {}, "durum": {}}
+    mesajlar = rapor_olustur(hedef_gun, takvim, piyasa, ek=ek)
     if not mesajlar:
         print(f"[{hedef_gun.isoformat()}] Rapor boş, çıkılıyor.")
         return 0
