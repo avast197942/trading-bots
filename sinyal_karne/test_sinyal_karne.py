@@ -8,7 +8,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sinyal_karne import defter_oku, karne_hesapla, karne_raporu_olustur, sinyal_degerlendir
+try:
+    from sinyal_karne.sinyal_karne import defter_oku, karne_hesapla, karne_raporu_olustur, sinyal_degerlendir
+except ImportError:
+    from sinyal_karne import defter_oku, karne_hesapla, karne_raporu_olustur, sinyal_degerlendir
 
 
 class TestSinyalKarne(unittest.TestCase):
