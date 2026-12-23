@@ -163,5 +163,33 @@ class TestEkKaynaklar(unittest.TestCase):
         self.assertIn("Yatırım tavsiyesi değildir", m)
 
 
+
+
+class TestSurprizOzet(unittest.TestCase):
+    def test_surpriz_yonleri(self):
+        from surpriz_ozet import surpriz_hesapla, surpriz_mesaji_olustur
+        o = {"para": "USD", "ad": "Core PCE Price Index m/m", "yildiz": 3, "saat_tsi": "16:30",
+             "onceki": "0.3%", "gerceklesen": "0.4%", "beklentiler": {"ForexFactory": "0.2%", "FXStreet": "0.2%"}}
+        s = surpriz_hesapla(o)
+        self.assertEqual(s["yon"], "ustu")
+        tepki = {
+            "DXY": {"fiyat": 106.8, "degisim_yuzde": 0.45, "fark": 0.48, "pencere": "veri sonrası"},
+            "XAUUSD": {"fiyat": 3590.0, "degisim_yuzde": -0.75, "fark": -27.0, "pencere": "veri sonrası"},
+            "US10Y": {"fiyat": 5.08, "degisim_yuzde": 1.4, "fark": 0.07, "pencere": "veri sonrası"},
+            "US100": {"fiyat": 27300.0, "degisim_yuzde": -0.82, "fark": -225.0, "pencere": "veri sonrası"},
+        }
+        m = surpriz_mesaji_olustur(o, s, tepki)
+        for aranan in ("VERİ AÇIKLANDI", "Beklentinin ÜZERİNDE", "DXY", "US10Y", "Ons Altın", "Nasdaq", "Yatırım tavsiyesi değildir"):
+            self.assertIn(aranan, m)
+
+    def test_surpriz_paralel_ve_eksik_beklenti(self):
+        from surpriz_ozet import surpriz_hesapla
+        o_par = {"para": "USD", "ad": "GDP q/q", "yildiz": 3, "saat_tsi": "16:30",
+                 "gerceklesen": "4.3%", "beklentiler": {"ForexFactory": "4.3%"}}
+        self.assertEqual(surpriz_hesapla(o_par)["yon"], "paralel")
+        o_yok = {"para": "USD", "ad": "GDP q/q", "yildiz": 3, "saat_tsi": "16:30",
+                 "gerceklesen": "4.3%", "beklentiler": {}}
+        self.assertEqual(surpriz_hesapla(o_yok)["yon"], "beklenti_yok")
+
 if __name__ == "__main__":
     unittest.main()

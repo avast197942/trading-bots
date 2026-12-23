@@ -61,7 +61,12 @@ def analiz_metni(sembol):
     from forexbot.setup_skor import hesapla_skor, _tf_skor
     from forexbot.setup_telegram import format_setup_mesaj, _fmt_fiyat
     simdi = M.now()
-    bas = f"🔎 <b>/kontrol — {sembol} yeniden analiz</b> ({simdi:%d.%m.%Y %H:%M} TSİ)"
+    try:
+        from forexbot.setup_telegram import vix_uyari_satiri
+        _vb = vix_uyari_satiri()
+    except Exception:
+        _vb = ""
+    bas = ((_vb + "\n\n") if _vb else "") + f"🔎 <b>/kontrol — {sembol} yeniden analiz</b> ({simdi:%d.%m.%Y %H:%M} TSİ)"
     try:
         dxy = S.dxy_durumu_al(); takvim = S.takvim_olaylari_al()
         r = S.tara_sembol(sembol, takvim, dxy)

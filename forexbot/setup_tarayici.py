@@ -17,6 +17,7 @@ from forexbot.setup_telegram import gonder_setup
 TSI = timezone(timedelta(hours=3))
 STATE_DIR = Path(MASA_HOME) / "state"
 LOG_FILE = STATE_DIR / "setup_log.jsonl"
+DEFTER_FILE = STATE_DIR / "sinyal_defteri.jsonl"
 CACHE_DIR = STATE_DIR / "setup_cache"
 CACHE_TTL = 3600
 
@@ -261,6 +262,32 @@ def main():
             log(f"✅ {sonuc['sembol']} setup bulundu (skor: {skor.skor_session})")
             with open(LOG_FILE, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"ts": simdi.isoformat(), "sembol": skor.sembol, "yon": skor.yon, "skor": skor.skor, "skor_session": skor.skor_session, "giris": skor.giris, "sl": skor.sl, "tp1": skor.tp1, "rr": skor.rr, "veri_gunu": skor.veri_gunu, "dxy_durum": skor.dxy_durum, "session_carpan": skor.session_carpan}, ensure_ascii=False) + "\n")
+            try:
+                from forexbot.setup_telegram import vix_canli_al
+                _vix_val = vix_canli_al()
+            except Exception:
+                _vix_val = None
+            try:
+                STATE_DIR.mkdir(parents=True, exist_ok=True)
+                _kayit = {
+                    "id": f"{skor.sembol}_{skor.yon}_{simdi:%Y%m%d_%H%M}",
+                    "ts": simdi.isoformat(),
+                    "sembol": skor.sembol,
+                    "yon": skor.yon,
+                    "giris": skor.giris,
+                    "sl": skor.sl,
+                    "tp1": skor.tp1,
+                    "tp2": skor.tp2,
+                    "rr": skor.rr,
+                    "skor": skor.skor,
+                    "skor_session": skor.skor_session,
+                    "vix": _vix_val,
+                    "canli": bool(getattr(settings, "setup_canli_gonderim", False)) and not dry,
+                }
+                with open(DEFTER_FILE, "a", encoding="utf-8") as _df:
+                    _df.write(json.dumps(_kayit, ensure_ascii=False) + "\n")
+            except Exception as _de:
+                log(f"Sinyal defteri yazma hatası: {type(_de).__name__}")
             if not getattr(settings, "setup_canli_gonderim", False):
                 try:
                     _lp = Path(__file__).resolve().parents[1] / "logs" / "setup_bulunan_kapali.jsonl"

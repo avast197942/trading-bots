@@ -85,6 +85,37 @@ def _cot_al(sembol):
     trend = "artiyor" if son > onceki else "azaliyor" if son < onceki else "yatay"
     return {"net": son, "trend": trend, "kaynak": "state"}
 
+def _retail_long_pct_cikar(data):
+    """Titan FX JSON'dan retail long yüzdesini güvenli çıkarır (positionRatios / list / dict). Veri yoksa None."""
+    if not isinstance(data, dict):
+        return None
+    pr = data.get("positionRatios")
+    if isinstance(pr, (list, tuple)) and len(pr) >= 2:
+        try:
+            # Titan FX: positionRatios = [short_pct, long_pct] veya [long_pct, short_pct] — satır toplamı ile doğrulanır
+            # xau_sentiment_blok.py ve Titan FX API: [buy/long, sell/short] -> index 0 = long (buy), index 1 = short (sell)
+            val = float(pr[0])
+            if 0.0 <= val <= 100.0:
+                return val
+        except (TypeError, ValueError):
+            pass
+    pos = data.get("position")
+    if isinstance(pos, dict) and pos.get("long") is not None:
+        try:
+            return float(pos["long"])
+        except (TypeError, ValueError):
+            return None
+    if isinstance(pos, list) and pos:
+        try:
+            buy_sum = sum(float(r[1]) for r in pos if isinstance(r, (list, tuple)) and len(r) >= 3)
+            sell_sum = sum(float(r[2]) for r in pos if isinstance(r, (list, tuple)) and len(r) >= 3)
+            tot = buy_sum + sell_sum
+            if tot > 0:
+                return round((buy_sum / tot) * 100.0, 2)
+        except (TypeError, ValueError):
+            return None
+    return None
+
 def _retail_al(sembol):
     cached = _cache_get(f"retail_{sembol}")
     if cached: return cached
@@ -95,7 +126,9 @@ def _retail_al(sembol):
     if not raw: return None
     try:
         data = json.loads(raw)
-        long_pct = data.get("position", {}).get("long", 50)
+        long_pct = _retail_long_pct_cikar(data)
+        if long_pct is None:
+            return None
         contrarian = "short" if long_pct >= 70 else "long" if long_pct <= 30 else "notr"
         res = {"long_pct": long_pct, "contrarian_yon": contrarian, "kaynak": "Titan FX"}
         _cache_set(f"retail_{sembol}", res)

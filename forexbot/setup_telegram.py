@@ -22,13 +22,58 @@ def _fmt_fiyat(x, sembol):
     elif sembol in ("USDJPY",): return f"{x:,.3f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{x:,.5f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-def format_setup_mesaj(skor, simdi):
+
+_VIX_CACHE = {"ts": 0.0, "px": None}
+
+def vix_canli_al(ttl=900):
+    """Canlı ^VIX değerini Yahoo Finance'ten çeker (15 dk önbellek). Hata olursa None (uydurma yok)."""
+    now = time.time()
+    if _VIX_CACHE["px"] is not None and (now - _VIX_CACHE["ts"]) < ttl:
+        return _VIX_CACHE["px"]
+    try:
+        req = urllib.request.Request(
+            "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?interval=1d&range=5d",
+            headers={"User-Agent": "Mozilla/5.0 forexbot-vix/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        res = d["chart"]["result"][0]
+        px = res.get("meta", {}).get("regularMarketPrice")
+        if px is None:
+            closes = [c for c in (res.get("indicators", {}).get("quote", [{}])[0].get("close") or []) if c is not None]
+            px = closes[-1] if closes else None
+        if px is not None:
+            _VIX_CACHE["px"] = float(px)
+            _VIX_CACHE["ts"] = now
+            return float(px)
+    except Exception:
+        pass
+    return None
+
+def vix_uyari_satiri(vix_px=None):
+    """VIX rejim uyarısı üretir: >=25 panik, 20-25 artan oynaklık, <20 veya None ise boş."""
+    v = vix_canli_al() if vix_px is None else vix_px
+    if v is None:
+        return ""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return ""
+    if v >= 25.0:
+        return f"🚨 YÜKSEK OYNAKLIK / PANİK REJİMİ (VIX {v:.1f}) — Teknik kurulumlarda stop riski yüksek, temkinli ol."
+    if v >= 20.0:
+        return f"⚠️ ARTAN OYNAKLIK (VIX {v:.1f}) — Kademeli/temkinli yaklaşım."
+    return ""
+
+def format_setup_mesaj(skor, simdi, vix_px=None):
     yon_emoji, yon_tr = ("🟢", "LONG") if skor.yon == "long" else ("🔴", "SHORT")
     f = lambda x: _fmt_fiyat(x, skor.sembol)
     atr = skor.tf_1d.get("atr", 0)
     giris_lo, giris_hi = (skor.giris - 0.1 * atr if atr else skor.giris), (skor.giris + 0.1 * atr if atr else skor.giris)
     
-    mesaj = f"""🎯 {skor.sembol} — {yon_emoji} {yon_tr} SETUP (skor {skor.skor_session}/100)
+    vix_banner = vix_uyari_satiri(vix_px)
+    ust = (vix_banner + "\n\n") if vix_banner else ""
+    mesaj = f"""{ust}🎯 {skor.sembol} — {yon_emoji} {yon_tr} SETUP (skor {skor.skor_session}/100)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 📍 Giriş: {f(giris_lo)} – {f(giris_hi)}
 🛑 SL: {f(skor.sl)}"""

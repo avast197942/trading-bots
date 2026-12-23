@@ -32,5 +32,24 @@ class TestSetupSkor(unittest.TestCase):
         tf = {"last": 90, "e20": 95, "e50": 100, "rsi": 40, "macd_hist": -0.5, "structure": "düşen"}
         self.assertLess(_tf_skor(tf), 0)
 
+
+
+class TestRetailVeVix(unittest.TestCase):
+    def test_retail_titan_list_ve_ratios(self):
+        from forexbot.para_akisi import _retail_long_pct_cikar
+        # Titan FX gerçek yanıt formatı: position bir liste, positionRatios [long, short]
+        self.assertEqual(_retail_long_pct_cikar({"position": [[100, 3, 1]], "positionRatios": [44.6, 55.4]}), 44.6)
+        self.assertEqual(_retail_long_pct_cikar({"position": [[100, 3.0, 1.0]]}), 75.0)
+        self.assertEqual(_retail_long_pct_cikar({"position": {"long": 62.5}}), 62.5)
+        self.assertIsNone(_retail_long_pct_cikar({}))
+        self.assertIsNone(_retail_long_pct_cikar("bozuk"))
+
+    def test_vix_uyari_esikleri(self):
+        from forexbot.setup_telegram import vix_uyari_satiri
+        self.assertIn("PANİK", vix_uyari_satiri(27.5))
+        self.assertIn("ARTAN OYNAKLIK", vix_uyari_satiri(21.8))
+        self.assertEqual(vix_uyari_satiri(17.2), "")
+        self.assertEqual(vix_uyari_satiri(None), "")
+
 if __name__ == "__main__":
     unittest.main()
