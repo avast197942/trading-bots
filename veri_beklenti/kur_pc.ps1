@@ -86,6 +86,7 @@ $env:PYTHONIOENCODING = "utf-8"; $env:PYTHONUTF8 = "1"
 $Uv = Join-Path $env:USERPROFILE ".local\bin\uv.exe"
 Push-Location $Hedef
 function Kos($Baslik, $ArgList) {
+    $ErrorActionPreference = "Continue"   # uv/unittest stderr ciktisi kurulumu durdurmasin
     Write-Host "--- $Baslik"
     if (Test-Path $Uv) {
         & $Uv run --python 3.11 --no-project --with tzdata --with truststore --with certifi python @ArgList 2>&1 | Select-Object -First 40 | ForEach-Object { Write-Host "  $_" }
