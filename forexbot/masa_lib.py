@@ -300,6 +300,11 @@ def tg_send(text, which, dry=None, photo=None, reply_to=None, note=True, konu=No
     Returns Telegram message_id (str) on success, True on dry-run, False on failure.
     reply_to: optional existing message_id to quote. Truthy return keeps older callers working."""
     env, chat = CHATS[which]
+    if which == "main":
+        # 25.12.2026 Mehmet: FoReX Bizim Isimiz kanalina otomatik gonderimler iptal.
+        # Yalniz 3 yildiz veri gunlerinde 13:00 paylasimi (veri_beklenti/forexbizimisimiz_3yildiz.py) bu kanala yazar.
+        print("----- ATLANDI (FoReX Bizim Isimiz 'main' otomatik gonderim kapali) -----", flush=True)
+        return True
     dry = (os.environ.get("MASA_DRYRUN") == "1") if dry is None else dry
     if note and NOTE.split(",")[0].lower() not in text.lower():
         text = text.rstrip() + "\n\n" + NOTE
