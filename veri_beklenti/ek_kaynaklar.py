@@ -34,7 +34,7 @@ AYLAR = ["january", "february", "march", "april", "may", "june", "july", "august
 AY_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 
 
-def _get(url, timeout=25, retries=2):
+def _get(url, timeout=8, retries=1):
     son = None
     for i in range(retries + 1):
         try:
@@ -332,13 +332,20 @@ def polymarket():
 def ek_kaynaklari_cek():
     isler = {"Cleveland Fed": cleveland, "Atlanta Fed GDPNow": gdpnow, "Kalshi": kalshi, "Polymarket": polymarket}
     veri, durum = {}, {}
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        gelecek = {ad: ex.submit(fn) for ad, fn in isler.items()}
-        for ad, f in gelecek.items():
-            try:
-                veri[ad] = f.result(timeout=120)
-                durum[ad] = {"ok": True, "hata": ""}
-            except Exception as e:
-                veri[ad] = None
-                durum[ad] = {"ok": False, "hata": f"{type(e).__name__}: {e}"[:160]}
+    from concurrent.futures import wait
+    ex = ThreadPoolExecutor(max_workers=4)
+    gelecek = {ad: ex.submit(fn) for ad, fn in isler.items()}
+    wait(list(gelecek.values()), timeout=30)   # yavaş kaynak (Kalshi/Polymarket) tüm raporu bekletmez
+    for ad, f in gelecek.items():
+        if not f.done():
+            veri[ad] = None
+            durum[ad] = {"ok": False, "hata": "zaman aşımı (30 sn)"}
+            continue
+        try:
+            veri[ad] = f.result()
+            durum[ad] = {"ok": True, "hata": ""}
+        except Exception as e:
+            veri[ad] = None
+            durum[ad] = {"ok": False, "hata": f"{type(e).__name__}: {e}"[:160]}
+    ex.shutdown(wait=False, cancel_futures=True)
     return {"veri": veri, "durum": durum}

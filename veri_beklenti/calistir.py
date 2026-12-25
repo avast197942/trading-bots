@@ -45,25 +45,10 @@ def _token_al():
 
 
 def _tg_gonder(metin, chat_id, thread_id):
-    tok = _token_al()
-    if not tok:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN bulunamadı.")
-    params = {
-        "chat_id": str(chat_id),
-        "text": metin,
-        "disable_web_page_preview": "true",
-    }
-    if thread_id:
-        params["message_thread_id"] = str(thread_id)
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{tok}/sendMessage",
-        data=urllib.parse.urlencode(params).encode("utf-8"),
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    if not data.get("ok"):
-        raise RuntimeError(f"Telegram hatası: {data.get('description', 'bilinmiyor')}")
-    return data["result"].get("message_id")
+    """Ortak güvenli gönderim: düz metin, bölme, geçici hatalarda yeniden deneme."""
+    from telegram_gonder import gonder
+    ids = gonder(_token_al(), metin, chat_id, thread_id)
+    return ids[-1] if ids else None
 
 
 def _durum_oku():
@@ -111,6 +96,64 @@ def kaynak_testi(hedef_gun):
     return 0
 
 
+def _bos_gun_oku():
+    try:
+        with open(_state_dosya("bos_gun_notu.json"), "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def bos_gun_mesaji(hedef_gun, takvim, piyasa):
+    durum = takvim.get("durum") or {}
+    canli_k = [k for k, v in durum.items() if v.get("ok")]
+    hatali = [k for k, v in durum.items() if not v.get("ok")]
+    from rapor import _fmt_piyasa_satir
+    L = [f"📊 2★-3★ VERİ BEKLENTİLERİ — {hedef_gun.strftime('%d.%m.%Y')} (TSİ)", ""]
+    if not canli_k:
+        L.append("Bugün takvim kaynaklarına ulaşılamadı; veri olup olmadığı doğrulanamadı. Sonraki çalışmada yeniden denenecek.")
+    else:
+        L.append("Bugün 2★ veya 3★ önemli ekonomik veri bulunmuyor (tatil/sakin gün).")
+        L.append("Bot aktif, sonraki veri gününde otomatik rapor paylaşılacak.")
+    L += ["", "📈 Canlı Piyasa Görünümü:",
+          "• " + _fmt_piyasa_satir("DXY", piyasa.get("DXY"), basamak=2) + " | " + _fmt_piyasa_satir("US10Y", piyasa.get("US10Y"), birim="%"),
+          "• " + _fmt_piyasa_satir("Ons Altın", piyasa.get("XAUUSD"), basamak=1) + " | " + _fmt_piyasa_satir("Nasdaq (US100)", piyasa.get("US100"), basamak=0),
+          f"🔎 Kaynaklar ({len(canli_k)}/{len(durum)} canlı): " + (", ".join(canli_k) if canli_k else "veri yok")
+          + (f" (erişilemeyen: {', '.join(hatali)})" if hatali else ""),
+          "⚠️ Yatırım tavsiyesi değildir, bilgilendirme amaçlıdır."]
+    return "\n".join(L)
+
+
+def bos_gun_notu(hedef_gun, takvim, canli):
+    """Veri olmayan günde günde en fazla bir kez durum notu (kendi tekrar kaydı: state/bos_gun_notu.json)."""
+    durum = takvim.get("durum") or {}
+    if not any(v.get("ok") for v in durum.values()):
+        # Hiçbir kaynak yanıt vermediyse 'veri yok' demek yanıltıcı olur; not yine de durumu söyler.
+        pass
+    kayit = _bos_gun_oku()
+    gun = hedef_gun.isoformat()
+    if canli and kayit.get("son_gun") == gun:
+        print(f"[{gun}] 2★/3★ veri yok; bugünün durum notu zaten gönderildi, atlanıyor.")
+        return 0
+    mesaj = bos_gun_mesaji(hedef_gun, takvim, piyasa_anlik())
+    if not canli:
+        print(f"[DRY-RUN] Canlı gönderim KAPALI (VERI_BEKLENTI_CANLI_GONDERIM=0). Veri olmayan gün durum notu:")
+        print(mesaj)
+        return 0
+    chat_id = os.environ.get("FOREXBOT_KANAL_ID", VARSAYILAN_KANAL).strip()
+    thread_id = os.environ.get("VERI_BEKLENTI_KONU_ID", VARSAYILAN_KONU).strip()
+    mid = _tg_gonder(mesaj, chat_id, thread_id)
+    kayit["son_gun"] = gun
+    kayit["son_mesaj_id"] = mid
+    kayit["gonderim_tsi"] = datetime.now(TSI).isoformat(timespec="seconds")
+    p = _state_dosya("bos_gun_notu.json")
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(kayit, f, ensure_ascii=False, indent=2)
+    os.replace(p + ".tmp", p)
+    print(f"[CANLI] Veri olmayan gün durum notu gönderildi (konu={thread_id}, mid={mid}).")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="2★-3★ Veri Beklentileri Botu")
     parser.add_argument("--dry-run", action="store_true", help="Telegram'a göndermeden çalıştır")
@@ -130,8 +173,7 @@ def main(argv=None):
     takvim = tum_takvimleri_cek(hedef_gun)
     olaylar = takvim["olaylar"]
     if not olaylar:
-        print(f"[{hedef_gun.isoformat()}] 2★/3★ veri yok, sessiz çıkılıyor.")
-        return 0
+        return bos_gun_notu(hedef_gun, takvim, canli)
 
     imza = _olay_imzasi(hedef_gun, olaylar)
     durum = _durum_oku()

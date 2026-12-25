@@ -54,7 +54,7 @@ ULKE_PARA = {
 MAJORS = {"USD", "EUR", "GBP", "JPY", "CAD", "AUD", "NZD", "CHF", "CNY"}
 
 
-def _http_get(url, headers=None, timeout=15, retries=2):
+def _http_get(url, headers=None, timeout=8, retries=1):
     hdrs = {"User-Agent": UA, "Accept": "*/*"}
     if headers:
         hdrs.update(headers)
@@ -359,12 +359,25 @@ def _sayisal_deger(s):
     return float(m.group(0)) if m else None
 
 
+# Tatil / piyasa kapalı kayıtları veri değildir (FXEmpire bunları 3★ olarak listeler; 25.12.2026'da 80+ "Christmas" kaydı).
+TATIL_KALIP = re.compile(
+    r"\bholiday\b|christmas|\bboxing day\b|new year|thanksgiving|good friday|easter|poya day|day off|market closed|"
+    r"independence day|national day|bank holiday|martin luther king|presidents.? day|memorial day|labor day|juneteenth|"
+    r"\bholiday eve\b|\beve\b$",
+    re.I,
+)
+
+
+def tatil_mi(ad):
+    return bool(TATIL_KALIP.search(str(ad or "")))
+
+
 def birlestir_olaylar(kaynak_olaylari):
     """Farklı kaynaklardan gelen 2★/3★ olayları tek listede birleştirir, beklentileri yan yana toplar."""
     gruplar = []
     for kaynak, olaylar in kaynak_olaylari.items():
         for ev in olaylar:
-            if ev["yildiz"] < 2:
+            if ev["yildiz"] < 2 or tatil_mi(ev.get("ad")):
                 continue
             eslesti = False
             for grp in gruplar:
@@ -435,24 +448,33 @@ def birlestir_olaylar(kaynak_olaylari):
     return sonuc
 
 
-def tum_takvimleri_cek(hedef_gun):
-    """4 kaynağı canlı çeker; her kaynağın durumunu ve birleştirilmiş 2★/3★ olayları döndürür."""
+def tum_takvimleri_cek(hedef_gun, zaman_asimi=25):
+    """4 kaynağı PARALEL çeker; yavaş/engelli kaynak (ör. Myfxbook) diğerlerini bekletmez.
+    Her kaynak kısa zaman aşımı + tek tekrar kullanır; toplam süre zaman_asimi ile sınırlıdır."""
+    from concurrent.futures import ThreadPoolExecutor, wait
     fetchers = [
         ("ForexFactory", fetch_forexfactory),
         ("FXStreet", fetch_fxstreet),
         ("FXEmpire", fetch_fxempire),
         ("Myfxbook", fetch_myfxbook),
     ]
-    kaynak_olaylari = {}
-    durum = {}
-    for ad, fn in fetchers:
+    kaynak_olaylari, durum = {}, {}
+    ex = ThreadPoolExecutor(max_workers=len(fetchers))
+    gelecek = {ad: ex.submit(fn, hedef_gun) for ad, fn in fetchers}
+    wait(list(gelecek.values()), timeout=zaman_asimi)
+    for ad, f in gelecek.items():
+        if not f.done():
+            kaynak_olaylari[ad] = []
+            durum[ad] = {"ok": False, "sayi": 0, "hata": f"zaman aşımı ({zaman_asimi} sn)"}
+            continue
         try:
-            evs = fn(hedef_gun)
+            evs = f.result()
             kaynak_olaylari[ad] = evs
             durum[ad] = {"ok": True, "sayi": len(evs), "hata": ""}
         except Exception as exc:
             kaynak_olaylari[ad] = []
             durum[ad] = {"ok": False, "sayi": 0, "hata": f"{type(exc).__name__}: {exc}"}
+    ex.shutdown(wait=False, cancel_futures=True)
     olaylar = birlestir_olaylar(kaynak_olaylari)
     return {"olaylar": olaylar, "durum": durum}
 

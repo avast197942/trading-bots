@@ -205,21 +205,9 @@ def _token_al():
 
 
 def _tg_gonder(metin, chat_id, thread_id):
-    tok = _token_al()
-    if not tok:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN bulunamadı.")
-    params = {"chat_id": str(chat_id), "text": metin[:4000], "disable_web_page_preview": "true"}
-    if thread_id:
-        params["message_thread_id"] = str(thread_id)
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{tok}/sendMessage",
-        data=urllib.parse.urlencode(params).encode("utf-8"),
-    )
-    with urllib.request.urlopen(req, timeout=25) as r:
-        d = json.loads(r.read().decode("utf-8"))
-    if not d.get("ok"):
-        raise RuntimeError(f"Telegram hatası: {d.get('description', 'bilinmiyor')}")
-    return d["result"].get("message_id")
+    from telegram_gonder import gonder
+    ids = gonder(_token_al(), metin, chat_id, thread_id)
+    return ids[-1] if ids else None
 
 
 def main(argv=None):

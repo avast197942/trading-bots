@@ -366,18 +366,10 @@ def _token_al():
 
 
 def _tg_gonder(metin):
-    tok = _token_al()
-    if not tok:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN bulunamadı.")
-    p = {"chat_id": os.environ.get("FOREXBOT_KANAL_ID", VARSAYILAN_KANAL).strip(), "text": metin[:4000],
-         "disable_web_page_preview": "true",
-         "message_thread_id": os.environ.get("VERI_BEKLENTI_KONU_ID", VARSAYILAN_KONU).strip()}
-    req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=urllib.parse.urlencode(p).encode("utf-8"))
-    with urllib.request.urlopen(req, timeout=20) as r:
-        d = json.loads(r.read().decode("utf-8"))
-    if not d.get("ok"):
-        raise RuntimeError(f"Telegram hatası: {d.get('description', 'bilinmiyor')}")
-    return d["result"].get("message_id")
+    from telegram_gonder import gonder
+    ids = gonder(_token_al(), metin, os.environ.get("FOREXBOT_KANAL_ID", VARSAYILAN_KANAL).strip(),
+                 os.environ.get("VERI_BEKLENTI_KONU_ID", VARSAYILAN_KONU).strip(), log=_log)
+    return ids[-1] if ids else None
 
 
 def _yayinla(metin, canli, etiket):

@@ -4,7 +4,7 @@
 
 - **Telegram Grubu:** `-1004294339593`
 - **Konu (Topic):** `📊 2-3 Veri Beklentileri` (kimlik: `20307`)
-- **Güvenlik Kilidi:** Varsayılan olarak `VERI_BEKLENTI_CANLI_GONDERIM=0` (dry-run). Canlı gönderim yalnızca Mehmet onayıyla `1` yapılarak açılır.
+- **Güvenlik Kilidi:** Varsayılan olarak `VERI_BEKLENTI_CANLI_GONDERIM=0` (dry-run). Başlatıcı .cmd dosyalarında 25.12.2026 itibarıyla `VERI_BEKLENTI_CANLI_GONDERIM=1` (konu 20307). Python doğrudan çalışınca varsayılan kuru (0).
 
 ## Komutlar
 ```bash
@@ -20,3 +20,10 @@ python -m unittest test_veri_beklenti.py
 - T+5 dk'da hâlâ yoksa bir kez "bekleniyor" notu; T+30 dk'ya kadar gelirse haber yine yayınlanır.
 - Aynı veri tekrar bildirilmez (state/anlik_bildirilen.json). Varsayılan kuru çalışma: VERI_BEKLENTI_CANLI_GONDERIM=0.
 - Test: `python -m unittest test_anlik_veri_izle`; canlı tek kontrol: `python anlik_veri_izle.py --simdi-kontrol`.
+
+## 25.12.2026 düzeltmeleri
+- Veri olmayan günlerde günde bir kez durum notu (state/bos_gun_notu.json).
+- Tatil kayıtları (Christmas vb.) veri sayılmaz.
+- Ortak güvenli Telegram gönderimi (telegram_gonder.py): düz metin, bölme, yeniden deneme.
+- Takvim ve ek kaynaklar paralel, kısa zaman aşımı.
+- Ofis kurulumu: kur_pc.cmd
